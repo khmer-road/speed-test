@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ព្រមានល្បឿន និងផ្លូវកោង</title>
+<meta name="claude:search" content="A car dashboard style test page with a large speedometer, speed limit badge and curve warnings. The driver can run a simulated drive along a sample road with sharp curves and a school zone, adjusting speed with a slider, or use phone GPS when the page is hosted. Dark control-room look with red alarm banner, similar to a speed camera or curve warning app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#16191c;--panel:#22272c;--line:#343b42;--ink:#f2f4f5;--dim:#9aa4ad;--red:#e8251a;--amber:#f5a524;--ok:#3ccf8e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Kantumruy Pro","Noto Sans Khmer",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+h1{font-size:22px;margin:0 0 4px;font-weight:700}
+.sub{color:var(--dim);font-size:14px;margin:0 0 14px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+</style>
+<h1>ព្រមានល្បឿន និងផ្លូវកោង</h1>
+<p class="sub">ទំព័រសាកល្បង · ផ្លូវក្នុងរបៀបសាកល្បងជាផ្លូវគំរូ មិនមែនផ្លូវពិត</p>
+<div class="modes">
+  <button id="mSim" aria-pressed="true">បើកបរសាកល្បង</button>
+  <button id="mGps" aria-pressed="false">GPS ពិត</button>
+</div>
+
+<style>
+.alert{border-radius:14px;padding:14px 16px;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);min-height:84px;display:flex;gap:12px;align-items:center}
+.alert .ic{font:700 30px "Inter Tight";width:44px;text-align:center}
+.alert b{display:block;font-size:18px}
+.alert span{color:var(--dim);font-size:14px}
+.alert.warn{background:#3a2a0c;border-color:var(--amber)}.alert.warn .ic{color:var(--amber)}
+.alert.bad{background:#4a1210;border-color:var(--red)}.alert.bad .ic{color:var(--red)}
+</style>
+<div id="alert" class="alert" role="status" aria-live="assertive"><div class="ic">✓</div><div><b>ផ្លូវស្រួល</b><span>ចុច «ចាប់ផ្តើម» ដើម្បីសាកល្បង</span></div></div>
+
+<style>
+.dash{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.gauge{position:relative;aspect-ratio:1;max-width:260px;width:100%;margin:0 auto}
+.gauge svg{width:100%;height:100%;display:block}
+.gauge .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gauge .num strong{font:700 72px/1 "Inter Tight";letter-spacing:-2px}
+.gauge .num small{color:var(--dim);font-size:14px}
+.side{display:flex;flex-direction:column;gap:12px;align-items:center}
+.limit{width:100px;height:100px;border-radius:50%;background:#fff;border:10px solid var(--red);display:flex;align-items:center;justify-content:center;font:700 36px "Inter Tight";color:#111}
+.side p{margin:0;text-align:center;font-size:13px;color:var(--dim)}
+.side p b{display:block;color:var(--ink);font:600 20px "Inter Tight"}
+</style>
+<div class="dash">
+  <div class="gauge">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="100" r="86" fill="none" stroke="#343b42" stroke-width="14" stroke-dasharray="405 541" transform="rotate(135 100 100)" stroke-linecap="round"/>
+      <circle id="arc" cx="100" cy="100" r="86" fill="none" stroke="#3ccf8e" stroke-width="14" stroke-dasharray="0 541" transform="rotate(135 100 100)" stroke-linecap="round"/>
+    </svg>
+    <div class="num"><strong id="spd">0</strong><small>km/h</small></div>
+  </div>
+  <div class="side">
+    <div class="limit" id="lim" aria-label="ល្បឿនកំណត់">60</div>
+    <p>ផ្លូវកោងបន្ទាប់<b id="nextC">–</b></p>
+  </div>
+</div>
+
+<style>
+.map{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.map canvas{display:block;width:100%;height:220px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 14px;font-size:13px;color:var(--dim);border-top:1px solid var(--line)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+</style>
+<div class="map">
+  <canvas id="cv" aria-label="ផែនទីផ្លូវ"></canvas>
+  <div class="legend"><span><i style="background:#e8251a"></i>ផ្លូវកោងខ្លាំង</span><span><i style="background:#f5a524"></i>ផ្លូវកោងមធ្យម</span><span><i style="background:#6aa8ff"></i>តំបន់សាលារៀន</span><span><i style="background:#fff"></i>ឡាន</span></div>
+</div>
+
+<style>
+.ctl{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row label{flex:1 1 120px;color:var(--dim);font-size:14px}
+input[type=range]{flex:2 1 180px;accent-color:var(--amber);height:44px}
+select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 10px;font-size:16px}
+.go{background:var(--ok);color:#0b2a1c;border:0;font-weight:700;flex:1}
+.note{font-size:13px;color:var(--dim);margin:0}
+#gpsMsg{display:none}
+</style>
+<div class="ctl">
+  <div class="row" id="simRow"><label for="sl">ល្បឿនសាកល្បង <b id="slv">60</b> km/h</label><input id="sl" type="range" min="0" max="120" step="5" value="60"></div>
+  <div class="row"><label for="dist">ព្រមានមុនចម្ងាយ</label><select id="dist"><option value="300">300 m</option><option value="500" selected>500 m</option><option value="800">800 m</option></select></div>
+  <div class="row" id="gpsLimRow" style="display:none"><label for="gl">ល្បឿនកំណត់ (GPS)</label><select id="gl"><option>40</option><option selected>60</option><option>80</option><option>90</option><option>100</option></select></div>
+  <div class="row"><button class="go" id="go">ចាប់ផ្តើម</button><button id="snd" aria-pressed="true">សំឡេង: បើក</button></div>
+  <p class="note" id="gpsMsg"></p>
+  <p class="note">ល្បឿនណែនាំនៅផ្លូវកោង = √(2.8 m/s² × កាំ)។ ទំព័រនេះជាជំនួយប៉ុណ្ណោះ សូមមើលផ្លាកសញ្ញាផ្លូវជានិច្ច។</p>
+</div>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const st={mode:'sim',run:false,sound:true,s:0,v:60,lastBeep:0,raf:0,watch:null,gps:null,lastFetch:null};
+let route=[],curves=[],zones=[];
+
+/* ---------- sample road (local metres) ---------- */
+function buildSim(){
+  const plan=[['S',500,0,80],['C',95,60,40],['S',350,0,60],['Z',300,0,30],['S',300,0,60],['C',140,-100,60],['C',140,100,60],['S',450,0,80],['C',150,45,40],['S',400,0,80],['C',200,-220,80],['S',500,0,80]];
+  let x=0,y=0,h=Math.PI/2,s=0;const pts=[{x,y,s,lim:80}];
+  zones=[];
+  for(const [t,len,rad,lim] of plan){
+    const step=5,n=Math.round(len/step);const s0=s;
+    for(let i=0;i<n;i++){
+      if(t==='C')h-=step/rad;
+      x+=Math.cos(h)*step;y+=Math.sin(h)*step;s+=step;pts.push({x,y,s,lim});
+    }
+    if(t==='Z')zones.push({s0,s1:s,x:pts[pts.length-1-Math.floor(n/2)].x,y:pts[pts.length-1-Math.floor(n/2)].y,r:len/2});
+  }
+  route=pts;curves=findCurves(pts);
+}
+
+/* ---------- curve detection on a polyline ---------- */
+function resample(p,step){
+  const out=[{...p[0]}];let carry=0;
+  for(let i=1;i<p.length;i++){
+    const a=p[i-1],b=p[i],d=Math.hypot(b.x-a.x,b.y-a.y);let t=step-carry;
+    while(t<=d){out.push({x:a.x+(b.x-a.x)*t/d,y:a.y+(b.y-a.y)*t/d});t+=step}
+    carry=d-(t-step);
+  }
+  return out;
+}
+function findCurves(raw){
+  const p=resample(raw,10),W=3,res=[];let cur=null;
+  for(let i=W;i<p.length-W;i++){
+    const h1=Math.atan2(p[i].y-p[i-W].y,p[i].x-p[i-W].x),h2=Math.atan2(p[i+W].y-p[i].y,p[i+W].x-p[i].x);
+    let d=Math.abs(h2-h1);if(d>Math.PI)d=2*Math.PI-d;
+    const R=d>0.001?(W*10)/d:1e9;
+    if(R<250){if(!cur)cur={i0:i,minR:R,pts:[]};cur.minR=Math.min(cur.minR,R);cur.pts.push(p[i])}
+    else if(cur){if(cur.pts.length>=2)res.push(cur);cur=null}
+  }
+  if(cur&&cur.pts.length>=2)res.push(cur);
+  return res.map(c=>({x:c.pts[0].x,y:c.pts[0].y,mx:c.pts[c.pts.length>>1].x,my:c.pts[c.pts.length>>1].y,R:c.minR,adv:Math.min(90,Math.round(Math.sqrt(2.8*c.minR)*3.6/5)*5),pts:c.pts}));
+}
+
+/* ---------- position on sim route ---------- */
+function posAt(s){
+  const i=Math.min(route.length-2,Math.max(0,Math.floor(s/5)));const a=route[i],b=route[i+1];const f=(s-a.s)/5;
+  return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,h:Math.atan2(b.y-a.y,b.x-a.x),lim:a.lim};
+}
+
+/* ---------- alerts ---------- */
+function ahead(car){
+  const D=+$('dist').value;let best=null;
+  for(const c of curves){
+    const dx=c.x-car.x,dy=c.y-car.y,d=Math.hypot(dx,dy);if(d>D+50)continue;
+    let b=Math.abs(Math.atan2(dy,dx)-car.h);if(b>Math.PI)b=2*Math.PI-b;
+    if(b<0.7||d<40){if(!best||d<best.d)best={...c,d}}
+  }
+  return best;
+}
+function inZone(car){return zones.find(z=>Math.hypot(z.x-car.x,z.y-car.y)<z.r+40)}
+function setAlert(kind,icon,title,sub){
+  const a=$('alert');a.className='alert '+kind;a.innerHTML='<div class="ic"></div><div><b></b><span></span></div>';
+  a.querySelector('.ic').textContent=icon;a.querySelector('b').textContent=title;a.querySelector('span').textContent=sub;
+}
+let actx=null;
+function beep(f,n){
+  if(!st.sound||!actx)return;const now=performance.now();if(now-st.lastBeep<1500)return;st.lastBeep=now;
+  for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.connect(g);g.connect(actx.destination);
+    const t=actx.currentTime+i*0.22;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.3,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);o.start(t);o.stop(t+0.2)}
+}
+function update(car,kmh){
+  kmh=Math.max(0,Math.round(kmh));
+  let lim=car.lim;const z=inZone(car);if(z)lim=30;
+  $('spd').textContent=kmh;$('lim').textContent=lim;
+  const frac=Math.min(1,kmh/140);const arc=$('arc');arc.setAttribute('stroke-dasharray',(405*frac).toFixed(1)+' 541');
+  const c=ahead(car);
+  $('nextC').textContent=c?Math.round(c.d)+' m':'–';
+  const over=kmh>lim+2;
+  arc.setAttribute('stroke',over?'#e8251a':(c&&kmh>c.adv?'#f5a524':'#3ccf8e'));
+  if(c&&kmh>c.adv){setAlert(c.R<80?'bad':'warn','⤳','ផ្លូវកោងខាងមុខ '+Math.round(c.d)+' m','ល្បឿនណែនាំ '+c.adv+' km/h · កាំ ~'+Math.round(c.R)+' m');beep(c.R<80?880:660,c.R<80?3:2)}
+  else if(over){setAlert('bad','!','លើសល្បឿនកំណត់','កំណត់ '+lim+' km/h · អ្នក '+kmh+' km/h'+(z?' · តំបន់សាលារៀន':''));beep(990,2)}
+  else if(z){setAlert('warn','⚑','តំបន់សាលារៀន','បន្ថយល្បឿនមកក្រោម 30 km/h')}
+  else if(c){setAlert('','⤳','ផ្លូវកោងខាងមុខ '+Math.round(c.d)+' m','ល្បឿនណែនាំ '+c.adv+' km/h · អ្នកកំពុងបើកល្អ')}
+  else setAlert('','✓','ផ្លូវស្រួល','ល្បឿនកំណត់ '+lim+' km/h');
+  draw(car);
+}
+
+/* ---------- map ---------- */
+const cv=$('cv');let ctx=cv.getContext('2d');
+function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0)}
+new ResizeObserver(fit).observe(cv);
+function draw(car){
+  const w=cv.clientWidth,h=cv.clientHeight;ctx.clearRect(0,0,w,h);if(!car)return;
+  const sc=Math.min(w,h)/900;ctx.save();ctx.translate(w/2,h*0.62);ctx.rotate(-car.h-Math.PI/2);ctx.scale(sc,-sc);ctx.translate(-car.x,-car.y);
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const line=(pts,col,wd)=>{if(pts.length<2)return;ctx.strokeStyle=col;ctx.lineWidth=wd/sc;ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(const p of pts)ctx.lineTo(p.x,p.y);ctx.stroke()};
+  if(st.mode==='sim')line(route,'#4a535c',10);else for(const wy of (st.ways||[]))line(wy,'#4a535c',8);
+  for(const z of zones){ctx.fillStyle='rgba(106,168,255,.25)';ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,7);ctx.fill()}
+  for(const c of curves)line(c.pts,c.R<80?'#e8251a':'#f5a524',6);
+  ctx.restore();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(w/2,h*0.62-12);ctx.lineTo(w/2+8,h*0.62+8);ctx.lineTo(w/2,h*0.62+3);ctx.lineTo(w/2-8,h*0.62+8);ctx.closePath();ctx.fill();
+}
+
+/* ---------- simulation loop ---------- */
+let lastT=0;
+function loop(t){
+  if(!st.run||st.mode!=='sim')return;
+  const dt=lastT?Math.min(0.1,(t-lastT)/1000):0;lastT=t;
+  st.s+=st.v/3.6*dt*4;
+  if(st.s>=route[route.length-1].s-5)st.s=0;
+  update(posAt(st.s),st.v);
+  st.raf=requestAnimationFrame(loop);
+}
+
+/* ---------- GPS mode (works when hosted on HTTPS / Telegram Mini App) ---------- */
+let origin=null,prev=null;
+const toXY=(lat,lon)=>({x:(lon-origin.lon)*111320*Math.cos(origin.lat*Math.PI/180),y:(lat-origin.lat)*110540});
+async function fetchRoads(lat,lon){
+  const q=`[out:json][timeout:20];way(around:1500,${lat},${lon})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential)$"];out geom;node(around:1500,${lat},${lon})[amenity=school];out;`;
+  const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)});
+  const j=await r.json();const ways=[];curves=[];zones=[];
+  for(const e of j.elements){
+    if(e.type==='way'&&e.geometry){const pts=e.geometry.map(g=>toXY(g.lat,g.lon));ways.push(pts);curves.push(...findCurves(pts))}
+    if(e.type==='node'){const p=toXY(e.lat,e.lon);zones.push({...p,r:150})}
+  }
+  st.ways=ways;
+}
+function onPos(p){
+  const {latitude:lat,longitude:lon,speed,heading}=p.coords;
+  if(!origin)origin={lat,lon};
+  const xy=toXY(lat,lon),now=p.timestamp;
+  let kmh=speed!=null&&speed>=0?speed*3.6:0,h=prev?Math.atan2(xy.y-prev.y,xy.x-prev.x):Math.PI/2;
+  if(prev){const d=Math.hypot(xy.x-prev.x,xy.y-prev.y),dt=(now-prev.t)/1000;if(speed==null&&dt>0)kmh=d/dt*3.6;if(d<2)h=prev.h}
+  if(heading!=null&&!isNaN(heading)&&kmh>3)h=Math.PI/2-heading*Math.PI/180;
+  prev={...xy,t:now,h};
+  if(!st.lastFetch||Math.hypot(xy.x-st.lastFetch.x,xy.y-st.lastFetch.y)>700){st.lastFetch=xy;fetchRoads(lat,lon).catch(()=>gpsNote('ទាញទិន្នន័យផ្លូវពី OpenStreetMap មិនបាន។ ល្បឿននៅតែបង្ហាញ។'))}
+  update({...xy,h,lim:+$('gl').value},kmh);
+}
+function gpsNote(t){const m=$('gpsMsg');m.style.display='block';m.textContent=t}
+function startGps(){
+  if(!('geolocation' in navigator)){gpsNote('ឧបករណ៍នេះគ្មាន GPS។');return false}
+  try{
+    st.watch=navigator.geolocation.watchPosition(onPos,e=>{gpsNote('GPS មិនដំណើរការនៅទីនេះទេ ('+e.message+')។ ទំព័រក្នុង Claude ត្រូវបានហាមមិនឲ្យប្រើទីតាំង។ សូមដាក់ឯកសារនេះលើ HTTPS (GitHub Pages) ឬធ្វើជា Telegram Mini App ទើបប្រើ GPS ពិតបាន។ សូមសាកល្បងរបៀប «បើកបរសាកល្បង» សិន។');stop()},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+  }catch(e){gpsNote('GPS ត្រូវបានហាមនៅទីនេះ។ សូមប្រើរបៀប «បើកបរសាកល្បង»។');return false}
+  gpsNote('កំពុងរង់ចាំសញ្ញា GPS…');return true;
+}
+
+/* ---------- controls ---------- */
+function stop(){try{st.lock&&st.lock.release()}catch(e){}st.lock=null;st.run=false;cancelAnimationFrame(st.raf);lastT=0;if(st.watch!=null){navigator.geolocation.clearWatch(st.watch);st.watch=null}$('go').textContent='ចាប់ផ្តើម'}
+$('go').addEventListener('click',()=>{
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+  if(st.run){stop();return}
+  st.run=true;$('go').textContent='ឈប់';
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>st.lock=l).catch(()=>{})}catch(e){}
+  if(st.mode==='sim'){st.raf=requestAnimationFrame(loop)}else if(!startGps())stop();
+});
+$('sl').addEventListener('input',e=>{st.v=+e.target.value;$('slv').textContent=st.v});
+$('snd').addEventListener('click',e=>{st.sound=!st.sound;e.target.setAttribute('aria-pressed',st.sound);e.target.textContent='សំឡេង: '+(st.sound?'បើក':'បិទ')});
+function setMode(m){
+  stop();st.mode=m;$('mSim').setAttribute('aria-pressed',m==='sim');$('mGps').setAttribute('aria-pressed',m==='gps');
+  $('simRow').style.display=m==='sim'?'flex':'none';$('gpsLimRow').style.display=m==='gps'?'flex':'none';
+  $('gpsMsg').style.display='none';
+  if(m==='sim'){buildSim();st.s=0;update(posAt(0),0);setAlert('','✓','ផ្លូវស្រួល','ចុច «ចាប់ផ្តើម» ដើម្បីសាកល្បង')}
+  else{curves=[];zones=[];st.ways=[];origin=null;prev=null;st.lastFetch=null;$('spd').textContent=0;$('nextC').textContent='–';draw(null);setAlert('','⌖','របៀប GPS','ចុច «ចាប់ផ្តើម» ហើយអនុញ្ញាតឲ្យប្រើទីតាំង')}
+}
+$('mSim').addEventListener('click',()=>setMode('sim'));
+$('mGps').addEventListener('click',()=>setMode('gps'));
+fit();setMode('sim');
+}
+</script>
+</body>
+</html>
