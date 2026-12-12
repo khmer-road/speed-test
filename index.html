@@ -47,7 +47,7 @@ body.full.v-speed .wrap{padding-top:8px}
   <button data-v="set" aria-pressed="true" aria-label="ការកំណត់">⚙<span class="tl"> កំណត់</span></button>
   <button id="fs" aria-label="ពេញអេក្រង់" title="ពេញអេក្រង់">⛶</button>
 </nav>
-<div id="startBig" hidden><button id="sbGo"><span class="i">▶</span><b>ចាប់ផ្តើម</b><small>បើក GPS · ព្រមានល្បឿន</small></button></div>
+<div id="startBig" hidden><button id="sbGo"><span class="i">▶</span><b>ចាប់ផ្តើម</b><small>បើក GPS · ព្រមានល្បឿន</small></button><p id="sbTip" hidden></p></div>
 <button id="fsExit" aria-label="ចេញពីពេញអេក្រង់">✕</button>
 <div class="wrap">
 
@@ -73,7 +73,7 @@ h1{font-size:22px;margin:0 0 4px;font-weight:700}
 .alert.bad{background:#4a1210;border-color:var(--red)}.alert.bad .ic{color:var(--red)}
 </style>
 <div id="navBar" hidden><div class="ni"><b id="navIns">–</b><span id="navSum"></span></div><button id="navX" aria-label="បញ្ឈប់ការណែនាំផ្លូវ">✕</button></div>
-<div id="navStart" hidden><div class="si"><b id="nsT">–</b><span id="nsD"></span></div><div class="sb"><button id="nsGo">▶ ចាប់ផ្តើម</button><button id="nsX" aria-label="បោះបង់">✕</button></div></div>
+<div id="navStart" hidden><div class="si"><b id="nsT">–</b><span id="nsD"></span></div><div id="nsAlts"></div><div class="sb"><button id="nsGo">▶ ចាប់ផ្តើម</button><button id="nsX" aria-label="បោះបង់">✕</button></div></div>
 <div id="navPanel" hidden>
   <div class="np"><b>ទៅណា?</b><button id="navClose" aria-label="បិទ">✕</button></div>
   <form id="navForm"><input id="navQ" type="search" placeholder="ឧ. Aeon Mall Sen Sok, Kampot" autocomplete="off"><button>ស្វែងរក</button></form>
@@ -546,7 +546,7 @@ function onPos(p){
   if(prev){const d=Math.hypot(xy.x-prev.x,xy.y-prev.y),dt=(now-prev.t)/1000;if(speed==null&&dt>0)kmh=d>3?d/dt*3.6:0;if(d<2)h=prev.h}
   if(heading!=null&&!isNaN(heading)&&kmh>3)h=Math.PI/2-heading*Math.PI/180;
   if(prev){const dd=Math.hypot(xy.x-prev.x,xy.y-prev.y);if(dd>3&&dd<300)st.trip=(st.trip||0)+dd}
-  prev={...xy,t:now,h};st.ll={lat,lon};
+  prev={...xy,t:now,h};st.ll={lat,lon};if(st.pendNav){st.pendNav=false;setTimeout(openNav,50)}
   if(!st.fetching&&Date.now()-(st.failT||0)>20000&&(!st.lastFetch||Math.hypot(xy.x-st.lastFetch.x,xy.y-st.lastFetch.y)>700)){st.lastFetch=xy;st.fetching=true;fetchRoads(lat,lon).then(()=>{st.fetching=false;$('gpsMsg').style.display='none'}).catch(()=>{st.fetching=false;st.failT=Date.now();st.lastFetch=null;gpsNote('ទាញទិន្នន័យផ្លូវពី OpenStreetMap មិនបាន។ ល្បឿននៅតែបង្ហាញ។ នឹងព្យាយាមម្តងទៀត។')})}
   update({...xy,h,lim:+$('gl').value},kmh);
 }
@@ -565,11 +565,13 @@ function startTgGps(){
   });
   gpsNote('កំពុងរង់ចាំសញ្ញា GPS ពី Telegram…');return true;
 }
+const INAPP=/FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Line\/|TikTok|musical_ly/i.test(navigator.userAgent);
+const INAPP_TIP='អ្នកកំពុងបើកក្នុង Facebook/Messenger ដែលមិនអនុញ្ញាត GPS។ ចុច ••• ខាងលើស្តាំ → «Open in external browser» ដើម្បីបើកក្នុង Safari។';
 function startGps(){
   if(TG&&TG.LocationManager)return startTgGps();
   if(!('geolocation' in navigator)){gpsNote('ឧបករណ៍នេះគ្មាន GPS។');return false}
   try{
-    st.watch=navigator.geolocation.watchPosition(onPos,e=>{gpsNote('GPS មិនដំណើរការនៅទីនេះទេ ('+e.message+')។ ទំព័រក្នុង Claude ត្រូវបានហាមមិនឲ្យប្រើទីតាំង។ សូមដាក់ឯកសារនេះលើ HTTPS (GitHub Pages) ឬធ្វើជា Telegram Mini App ទើបប្រើ GPS ពិតបាន។ សូមសាកល្បងរបៀប «បើកបរសាកល្បង» សិន។');stop()},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+    st.watch=navigator.geolocation.watchPosition(onPos,e=>{setAlert('bad','📍',e.code===1?'មិនបានអនុញ្ញាតទីតាំង (GPS)':'រកទីតាំង GPS មិនបាន',INAPP?INAPP_TIP:(e.code===1?'ចូល Settings → Privacy → Location Services → Safari Websites → «While Using» រួចបើកទំព័រម្តងទៀត។':'សូមចេញទៅកន្លែងចំហ ហើយរង់ចាំបន្តិច។'));gpsNote('GPS មិនដំណើរការនៅទីនេះទេ ('+e.message+')។ ទំព័រក្នុង Claude ត្រូវបានហាមមិនឲ្យប្រើទីតាំង។ សូមដាក់ឯកសារនេះលើ HTTPS (GitHub Pages) ឬធ្វើជា Telegram Mini App ទើបប្រើ GPS ពិតបាន។ សូមសាកល្បងរបៀប «បើកបរសាកល្បង» សិន។');stop()},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
   }catch(e){gpsNote('GPS ត្រូវបានហាមនៅទីនេះ។ សូមប្រើរបៀប «បើកបរសាកល្បង»។');return false}
   gpsNote('កំពុងរង់ចាំសញ្ញា GPS…');return true;
 }
@@ -656,7 +658,7 @@ function navKeys(m){
   if(mod.startsWith('slight'))return ['slight_'+side];
   return ['turn_'+side];
 }
-function openNav(){if(st.mode!=='gps'||!st.ll){alertNote('សូមប្រើរបៀប «GPS ពិត» ហើយចុច «ចាប់ផ្តើម» ជាមុនសិន។');return}$('navPanel').hidden=false;setTimeout(()=>$('navQ').focus(),50)}
+function openNav(){if(!st.ll){if(!st.run)$('go').click();st.pendNav=true;alertNote(INAPP?INAPP_TIP:'កំពុងរកទីតាំង GPS… ផ្ទាំងស្វែងរកនឹងបើកដោយខ្លួនឯង។');return}$('navPanel').hidden=false;setTimeout(()=>$('navQ').focus(),50)}
 function alertNote(t){setAlert('warn','🧭','ការណែនាំផ្លូវ',t)}
 $('navBtn').addEventListener('click',openNav);
 $('navClose').addEventListener('click',()=>{$('navPanel').hidden=true});
@@ -681,15 +683,25 @@ $('navForm').addEventListener('submit',async e=>{
 async function startRoute(lat,lon,label){
   $('navPanel').hidden=true;if(!st.ll)return;NAV.dest={lat,lon,label:label||'គោលដៅ'};NAV.busy=true;alertNote('កំពុងរកផ្លូវ…');
   try{
-    const u=`https://router.project-osrm.org/route/v1/driving/${st.ll.lon},${st.ll.lat};${lon},${lat}?overview=full&geometries=geojson&steps=true`;
+    const u=`https://router.project-osrm.org/route/v1/driving/${st.ll.lon},${st.ll.lat};${lon},${lat}?overview=full&geometries=geojson&steps=true`+(NAV.started?'':'&alternatives=3');
     const j=await (await fetch(u)).json();if(!j.routes||!j.routes.length)throw 0;
-    const R=j.routes[0];NAV.dist=R.distance||0;NAV.dur=R.duration||0;NAV.route=R.geometry.coordinates.map(([x,y])=>({lat:y,lon:x}));
-    NAV.steps=R.legs[0].steps.map((s,i)=>({i,m:s.maneuver,ins:insKm(s),lat:s.maneuver.location[1],lon:s.maneuver.location[0]}));NAV.off=0;NAV.said={};NAV.arrived=0;
+    NAV.alts=j.routes;useRoute(0);
     
-    if(NAV.started){$('navBar').hidden=false;document.body.classList.add('navon');measureNav();drawRoute(false);navTick(st.car)}else{setView('map');drawRoute(true);$('nsT').textContent=fmtT(NAV.dur)+' · '+fmtD(NAV.dist);$('nsD').textContent='ទៅ '+NAV.dest.label;$('navStart').hidden=false;document.body.classList.add('navpre')}
+    if(NAV.started){$('navBar').hidden=false;document.body.classList.add('navon');measureNav();drawRoute(false);navTick(st.car)}else{setView('map');drawRoute(true);showAlts();$('nsD').textContent='ទៅ '+NAV.dest.label;$('navStart').hidden=false;document.body.classList.add('navpre')}
   }catch(err){alertNote('រកផ្លូវមិនបាន។ សូមសាកម្តងទៀត។');NAV.route=null}
   NAV.busy=false;
 }
+
+function useRoute(k){const R=NAV.alts[k];NAV.sel=k;NAV.dist=R.distance||0;NAV.dur=R.duration||0;NAV.route=R.geometry.coordinates.map(([x,y])=>({lat:y,lon:x}));
+  NAV.steps=R.legs[0].steps.map((s,i)=>({i,m:s.maneuver,ins:insKm(s),lat:s.maneuver.location[1],lon:s.maneuver.location[0]}));NAV.off=0;NAV.said={};NAV.arrived=0}
+function roadName(r){const m=/^(?:NR|N|National Road)?\s*(\d+[A-Z]?)$/i.exec(r.trim());return m?'ផ្លូវជាតិលេខ '+m[1]:r.trim()}
+function viaRoads(R){const t=new Map();for(const s of R.legs[0].steps){const k=(s.ref||'').split(';')[0]||s.name;if(k)t.set(k,(t.get(k)||0)+s.distance)}
+  return [...t.entries()].filter(e=>e[1]>R.distance*.08).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>roadName(e[0])).join(', ')}
+function showAlts(){const box=$('nsAlts');box.innerHTML='';const R0=NAV.alts[NAV.sel];$('nsT').textContent=fmtT(R0.duration)+' · '+fmtD(R0.distance);
+  if(NAV.alts.length<2){const v=viaRoads(R0);box.textContent=v?'តាម '+v:'';return}
+  NAV.alts.forEach((R,k)=>{const b=document.createElement('button');b.className=k===NAV.sel?'on':'';const v=viaRoads(R);
+    b.innerHTML='<b></b><small></small>';b.firstChild.textContent=fmtT(R.duration)+' · '+fmtD(R.distance);b.lastChild.textContent=v?'តាម '+v:'ផ្លូវទី '+(k+1);
+    b.addEventListener('click',()=>{useRoute(k);drawRoute(true);showAlts()});box.append(b)})}
 function stopNav(){NAV.started=false;$('navStart').hidden=true;document.body.classList.remove('navpre');NAV.route=null;NAV.steps=[];NAV.dest=null;$('navBar').hidden=true;document.body.classList.remove('navon');if(NAV.layer){NAV.layer.remove();NAV.layer=null}}
 $('navX').addEventListener('click',stopNav);
 function navGo(){
@@ -706,9 +718,10 @@ $('nsX').addEventListener('click',stopNav);
 function measureNav(){document.documentElement.style.setProperty('--navh',($('navBar').offsetHeight||70)+'px')}
 function drawRoute(fit){
   if(!LM||!NAV.route)return;if(NAV.layer)NAV.layer.remove();
-  NAV.layer=L.layerGroup([L.polyline(NAV.route.map(p=>[p.lat,p.lon]),{color:'#2AABEE',weight:7,opacity:.85,interactive:false}),
+  const greys=[];if(!NAV.started&&NAV.alts)NAV.alts.forEach((R,k)=>{if(k===NAV.sel)return;const g=L.polyline(R.geometry.coordinates.map(([x,y])=>[y,x]),{color:'#7d8a96',weight:6,opacity:.7});g.on('click',()=>{useRoute(k);drawRoute(false);showAlts()});greys.push(g)});
+  NAV.layer=L.layerGroup([...greys,L.polyline(NAV.route.map(p=>[p.lat,p.lon]),{color:'#2AABEE',weight:7,opacity:.85,interactive:false}),
     L.circleMarker([NAV.dest.lat,NAV.dest.lon],{radius:9,color:'#fff',weight:3,fillColor:'#2AABEE',fillOpacity:1,interactive:false})]).addTo(LM);
-  if(fit){follow=false;$('recenter').style.display='block';LM.fitBounds(NAV.layer.getLayers()[0].getBounds(),{padding:[40,40]})}
+  if(fit){follow=false;$('recenter').style.display='block';LM.fitBounds(L.featureGroup(NAV.layer.getLayers().filter(l=>l.getBounds)).getBounds(),{padding:[40,40],paddingBottomRight:[20,260]})}
 }
 function navTick(car){
   if(!NAV.route||!NAV.started||!origin||!car)return;
@@ -761,7 +774,7 @@ if(!TEST)$('modes').style.display='none';
 fit();setMode(TEST?'sim':'gps');
 try{const v=localStorage.getItem('view');if(v==='speed'||v==='map')setView(v);else measure()}catch(e){measure()}
 // auto-start GPS on open; sound + screen-lock need a first tap
-const sb=$('startBig');if(!TEST)sb.hidden=false;
+const sb=$('startBig');if(!TEST)sb.hidden=false;if(INAPP){$('sbTip').hidden=false;$('sbTip').textContent=INAPP_TIP}
 $('sbGo').addEventListener('click',()=>{sb.hidden=true;if(!st.run)$('go').click();if(document.body.classList.contains('v-set'))setView('speed')});
 new MutationObserver(()=>{if(st.run)sb.hidden=true}).observe($('go'),{childList:true,subtree:true});
 const firstTap=()=>{unlockAudio();if(st.run&&!st.lock){try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>st.lock=l).catch(()=>{})}catch(e){}}};
@@ -836,6 +849,13 @@ body.navpre #navBar,body.navpre #alert{display:none}
 #sbGo .i{font-size:54px;line-height:1}
 #sbGo b{font-size:30px}
 #sbGo small{font-size:14px;opacity:.8}
+#startBig{flex-direction:column;gap:34px}
+#sbTip{max-width:320px;margin:0 20px;padding:12px 14px;border-radius:12px;background:#4a3410;color:#ffd48a;font-size:15px;line-height:1.5;text-align:center}
+#sbTip[hidden]{display:none}
+#nsAlts{display:flex;flex-direction:column;gap:8px;margin-top:10px;color:#aab4bd;font-size:15px}
+#nsAlts button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#20262b;border:2px solid transparent;border-radius:12px;padding:8px 12px;color:#fff;font-family:inherit}
+#nsAlts button.on{border-color:#2AABEE;background:#14324d}
+#nsAlts button b{font-size:17px}#nsAlts button small{font-size:14px;color:#aab4bd}
 </style>
 </body>
 </html>
