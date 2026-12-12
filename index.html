@@ -2,7 +2,11 @@
 <html lang="km">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#16191c">
 <title>ព្រមានល្បឿន និងផ្លូវកោង</title>
 <meta name="claude:search" content="A car dashboard style test page with a large speedometer, speed limit badge and curve warnings. The driver can run a simulated drive along a sample road with sharp curves and a school zone, adjusting speed with a slider, or use phone GPS when the page is hosted. Dark control-room look with red alarm banner, similar to a speed camera or curve warning app.">
 <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
@@ -21,7 +25,29 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="v-set">
+<style>
+#tabs{position:sticky;top:0;z-index:700;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto auto;gap:6px;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));background:rgba(22,25,28,.96);border-bottom:1px solid var(--line)}
+#tabs button{min-height:44px;font-weight:600;font-size:15px;padding:0 6px}
+#tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#go2{background:var(--ok);color:#0b2a1c;border:0;font-weight:700;padding:0 14px!important;white-space:nowrap}
+#go2.on{background:var(--red);color:#fff}
+#fs{font-size:22px;padding:0 12px!important}
+@media (max-width:430px){#tabs .tl{display:none}#tabs{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto auto}#tabs [data-v=set]{padding:0 14px}}
+#fsExit{display:none;position:fixed;z-index:800;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:rgba(34,39,44,.85);font-size:18px}
+body.full #tabs{display:none}
+body.full #fsExit{display:block}
+body.full #alert{padding-right:60px}
+body.full.v-speed .wrap{padding-top:8px}
+</style>
+<nav id="tabs">
+  <button data-v="speed" aria-pressed="false">ល្បឿន</button>
+  <button data-v="map" aria-pressed="false">ផែនទី</button>
+  <button data-v="set" aria-pressed="true" aria-label="ការកំណត់">⚙<span class="tl"> កំណត់</span></button>
+  <button id="go2">▶ ចាប់ផ្តើម</button>
+  <button id="fs" aria-label="ពេញអេក្រង់" title="ពេញអេក្រង់">⛶</button>
+</nav>
+<button id="fsExit" aria-label="ចេញពីពេញអេក្រង់">✕</button>
 <div class="wrap">
 
 <style>
@@ -31,8 +57,8 @@ h1{font-size:22px;margin:0 0 4px;font-weight:700}
 .modes button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
 </style>
 <h1>ព្រមានល្បឿន និងផ្លូវកោង</h1>
-<p class="sub">ទំព័រសាកល្បង · ផ្លូវក្នុងរបៀបសាកល្បងជាផ្លូវគំរូ មិនមែនផ្លូវពិត</p>
-<div class="modes">
+<p class="sub">ព្រមានជាសំឡេងខ្មែរ · ផ្លូវកោង ផ្លូវប្រសព្វ សាលារៀន និងការត្រួតពិនិត្យល្បឿន</p>
+<div class="modes" id="modes">
   <button id="mSim" aria-pressed="true">បើកបរសាកល្បង</button>
   <button id="mGps" aria-pressed="false">GPS ពិត</button>
 </div>
@@ -45,6 +71,13 @@ h1{font-size:22px;margin:0 0 4px;font-weight:700}
 .alert.warn{background:#3a2a0c;border-color:var(--amber)}.alert.warn .ic{color:var(--amber)}
 .alert.bad{background:#4a1210;border-color:var(--red)}.alert.bad .ic{color:var(--red)}
 </style>
+<div id="navBar" hidden><div class="ni"><b id="navIns">–</b><span id="navSum"></span></div><a id="navG" target="_blank" rel="noopener">Google Maps</a><button id="navX" aria-label="បញ្ឈប់ការណែនាំផ្លូវ">✕</button></div>
+<div id="navPanel" hidden>
+  <div class="np"><b>ទៅណា?</b><button id="navClose" aria-label="បិទ">✕</button></div>
+  <form id="navForm"><input id="navQ" type="search" placeholder="ឧ. Aeon Mall Sen Sok, Kampot" autocomplete="off"><button>ស្វែងរក</button></form>
+  <p class="note">ឬចុចឲ្យជាប់លើផែនទី ដើម្បីជ្រើសគោលដៅ។</p>
+  <div id="navRes"></div>
+</div>
 <div id="alert" class="alert" role="status" aria-live="assertive"><div class="ic">✓</div><div><b>ផ្លូវស្រួល</b><span>ចុច «ចាប់ផ្តើម» ដើម្បីសាកល្បង</span></div></div>
 
 <style>
@@ -70,6 +103,7 @@ h1{font-size:22px;margin:0 0 4px;font-weight:700}
   <div class="side">
     <div class="limit" id="lim" aria-label="ល្បឿនកំណត់">60</div>
     <p>ផ្លូវកោងបន្ទាប់<b id="nextC">–</b></p>
+    <p>ចម្ងាយធ្វើដំណើរ<b id="trip">0.0 km</b></p>
   </div>
 </div>
 
@@ -84,11 +118,72 @@ h1{font-size:22px;margin:0 0 4px;font-weight:700}
 #recenter{position:absolute;right:10px;bottom:10px;z-index:500;display:none;min-height:40px;font-size:14px;background:#22272c}
 .map{position:relative}
 button,select{touch-action:manipulation}
+#mOv{display:none;cursor:pointer}
+#navBtn{display:none;position:fixed;z-index:610;right:calc(12px + env(safe-area-inset-right));top:calc(var(--tabh,60px) + 62px);background:#1d4f91;border-color:#2AABEE;font-weight:700;min-height:44px}
+.v-map #navBtn{display:block}
+#navBar{display:flex;align-items:center;gap:10px;background:#123a6b;border:1px solid #2AABEE;border-radius:14px;padding:10px 12px;margin-bottom:10px}
+#navBar[hidden]{display:none}
+#navBar .ni{flex:1}
+#navBar b{display:block;font-size:19px;line-height:1.3}
+#navBar span{font-size:13px;color:#b9d3f0}
+#navG{color:#fff;font-size:13px;background:#2AABEE;border-radius:8px;padding:8px 10px;text-decoration:none;white-space:nowrap}
+#navX{min-height:40px;padding:0 12px}
+.v-map #navBar{position:fixed;z-index:660;top:calc(var(--tabh,60px) + 8px);left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));max-width:560px;margin:0}
+.v-map.navon #alert{top:calc(var(--tabh,60px) + var(--navh,70px) + 16px)}
+.v-map.navon #navBtn{display:none}
+#navPanel{position:fixed;z-index:900;left:8px;right:8px;top:calc(var(--tabh,60px) + 8px);max-width:560px;margin:0 auto;background:#1b2025;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+#navPanel[hidden]{display:none}
+#navPanel .np{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#navForm{display:flex;gap:8px}
+#navQ{flex:1;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
+#navRes button{display:block;width:100%;text-align:left;margin-top:8px;min-height:48px;padding:8px 12px;line-height:1.35}
+#navRes small{display:block;color:var(--dim);font-size:12px}
+.v-speed .gauge{cursor:pointer}
+#mSpd{background:rgba(22,25,28,.92);border:1px solid var(--line);border-radius:16px;padding:8px 16px;font:700 48px/1 "Inter Tight",sans-serif;text-align:center;min-width:110px}
+#mSpd small{display:block;font:500 12px system-ui,sans-serif;color:var(--dim);margin-top:2px}
+#mLim{width:68px;height:68px;border-width:7px;font-size:24px}
+/* speed view */
+.v-speed h1,.v-speed .sub,.v-speed .modes,.v-speed .map,.v-speed .ctl{display:none}
+.v-speed .wrap{max-width:900px;padding:10px 12px 120px}
+.v-speed .dash{grid-template-columns:minmax(0,1fr);justify-items:center;min-height:calc(100dvh - var(--tabh,60px) - var(--rbh,90px) - 130px);align-content:center}
+.v-speed .gauge{max-width:min(88vw,calc(100dvh - var(--tabh,60px) - var(--rbh,90px) - 240px));container-type:inline-size}
+.v-speed .gauge .num strong{font-size:clamp(40px,40cqi,220px);letter-spacing:-3px}
+.v-speed .gauge .num small{font-size:18px}
+.v-speed .side{display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 20px}
+.v-speed .side .limit{grid-row:span 2}
+.v-speed .side p b{font-size:26px}
+@media (orientation:landscape){
+ .v-speed .dash{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);min-height:calc(100dvh - var(--tabh,60px) - var(--rbh,90px) - 100px)}
+ .v-speed .wrap{padding-top:8px}
+ .v-speed .dash{padding:8px;min-height:0}
+ .v-speed .gauge{max-width:min(48vw,calc(100dvh - var(--tabh,60px) - var(--rbh,90px) - 150px))}
+ .v-speed .side{display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 16px}
+ .v-speed .side .limit{grid-row:span 2}
+ .v-speed .side .limit{width:80px;height:80px;font-size:30px;border-width:8px}
+ .v-speed .side p b{font-size:20px}
+ .v-speed .alert{min-height:0;padding:6px 12px;margin-bottom:6px}
+ .v-speed .alert .ic{font-size:22px;width:30px}
+ #rep{min-height:46px;font-size:17px}
+ #repBar{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+ #tabs{padding-top:calc(5px + env(safe-area-inset-top));padding-bottom:5px}
+ #tabs button{min-height:40px}
+}
+/* map view */
+.v-map h1,.v-map .sub,.v-map .modes,.v-map .dash,.v-map .ctl,.v-map .legend{display:none}
+.v-map .map{position:fixed;left:0;right:0;top:var(--tabh,60px);bottom:var(--rbh,90px);margin:0;border-radius:0;border:0;z-index:1}
+.v-map #lmap,.v-map .map canvas{height:100%!important}
+.v-map #mOv{display:flex;position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:10px;z-index:600;gap:10px;align-items:flex-end}
+.v-map #alert{position:fixed;top:calc(var(--tabh,60px) + 8px);left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));z-index:650;margin:0;min-height:0;padding:8px 12px;max-width:560px}
+.v-map #alert:not(.warn):not(.bad),.v-speed #alert:not(.warn):not(.bad){display:none}
+.v-speed .dash{margin-top:4px}
+@media (orientation:landscape){.v-map #alert{right:auto;width:min(420px,60vw)}}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 14px;font-size:13px;color:var(--dim);border-top:1px solid var(--line)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
 </style>
 <div class="map">
   <div id="lmap" aria-label="ផែនទី"></div><button id="recenter">⌖ តាមឡាន</button>
+  <button id="navBtn">🧭 ទៅណា?</button>
+  <div id="mOv"><div id="mSpd"><span id="mSpdN">0</span><small>km/h</small></div><div id="mLim" class="limit">60</div></div>
   <canvas id="cv" aria-label="ផែនទីផ្លូវ"></canvas>
   <div class="legend"><span><i style="background:#e8251a"></i>ផ្លូវកោងខ្លាំង</span><span><i style="background:#f5a524"></i>ផ្លូវកោងមធ្យម</span><span><i style="background:#6aa8ff"></i>តំបន់សាលារៀន</span><span><i style="background:transparent;border:2px solid #fff;border-radius:2px"></i>ផ្លូវប្រសព្វ</span><span><i style="background:#b78cff"></i>របាយការណ៍</span><span><i style="background:#fff"></i>ឡាន</span></div>
 </div>
@@ -139,9 +234,31 @@ select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);
 #repPick .g button{min-height:60px;font:700 22px "Inter Tight",sans-serif;background:#fff;color:#111;border:6px solid #e8251a;border-radius:50%;aspect-ratio:1;padding:0}
 #repPick .x{width:100%;margin-top:8px;min-height:44px;background:transparent}
 #repMsg{margin:6px 0 0;text-align:center;font-size:14px;color:var(--ok);min-height:1px}
+#rep .rs{display:none}
+/* floating round report button: map view, and landscape */
+.v-map #repBar:not(.picking){--fl:1;left:auto;right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));padding:0;background:transparent;border:0}
+.v-map #repBar:not(.picking) .in{max-width:none}
+.v-map #repBar:not(.picking) #rep{width:78px;height:78px;min-height:0;border-radius:50%;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;box-shadow:0 4px 16px rgba(0,0,0,.55)}
+.v-map #repBar:not(.picking) #rep .ri{font-size:26px;line-height:1}
+.v-map #repBar:not(.picking) #rep .rl{display:none}
+.v-map #repBar:not(.picking) #rep .rs{display:block;font-size:12px;line-height:1.3}
+.v-map #repBar:not(.picking) #repMsg{position:fixed;right:12px;left:auto;max-width:calc(100vw - 24px);bottom:calc(104px + env(safe-area-inset-bottom));margin:0;background:#22272c;border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+.v-map #repBar:not(.picking) #repMsg:empty{display:none}
+.v-map #recenter{bottom:auto;top:calc(var(--tabh,60px) + 12px);right:12px;position:fixed}
+.v-map .map{bottom:0!important}
+@media (orientation:landscape){
+ .v-speed #repBar:not(.picking){--fl:1;left:auto;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));padding:0;background:transparent;border:0}
+ .v-speed #repBar:not(.picking) .in{max-width:none}
+ .v-speed #repBar:not(.picking) #rep{width:72px;height:72px;min-height:0;border-radius:50%;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.55)}
+ .v-speed #repBar:not(.picking) #rep .ri{font-size:24px;line-height:1}
+ .v-speed #repBar:not(.picking) #rep .rl{display:none}
+ .v-speed #repBar:not(.picking) #rep .rs{display:block;font-size:11px;line-height:1.3}
+ .v-speed #repBar:not(.picking) #repMsg:empty{display:none}
+ .v-speed .dash{margin-right:84px}
+}
 </style>
 <div id="repBar"><div class="in">
-  <button id="rep">⚑ រាយការណ៍ការត្រួតពិនិត្យល្បឿន</button>
+  <button id="rep"><span class="ri">⚑</span> <span class="rl">រាយការណ៍ការត្រួតពិនិត្យល្បឿន</span><span class="rs">រាយការណ៍</span></button>
   <div id="repPick"><p>ប៉ូលិសចាប់ល្បឿនប៉ុន្មាន km/h?</p>
     <div class="g"><button data-k="30">30</button><button data-k="40">40</button><button data-k="60">60</button><button data-k="80">80</button><button data-k="90">90</button></div>
     <button class="x" id="repX">បោះបង់</button></div>
@@ -296,7 +413,7 @@ $('vrows').addEventListener('click',e=>{
 });
 renderVoices();
 /* reports: kept 2 hours. GPS reports saved on this phone (lat/lon); sim reports live in memory */
-const REP_TTL=2*3600*1000;let simReports=[];
+const REP_TTL=2*3600*1000,REP_LOOK=1100,repSaid={};let simReports=[];
 function loadRep(){try{return JSON.parse(localStorage.getItem('reports')||'[]').filter(r=>Date.now()-r.t<REP_TTL)}catch(e){return[]}}
 function saveRep(a){try{localStorage.setItem('reports',JSON.stringify(a))}catch(e){}}
 function reportPts(){
@@ -304,11 +421,11 @@ function reportPts(){
   if(!origin)return[];return loadRep().map(r=>({...toXY(r.lat,r.lon),t:r.t,k:r.k}));
 }
 function repAhead(car){
-  const D=+$('dist').value;let best=null;
+  const D=Math.max(REP_LOOK,+$('dist').value);let best=null;
   for(const r of reportPts()){
-    const dx=r.x-car.x,dy=r.y-car.y,d=Math.hypot(dx,dy);if(d>D+50||d<15)continue;
+    const dx=r.x-car.x,dy=r.y-car.y,d=Math.hypot(dx,dy);if(d>D||d<15)continue;
     let b=Math.abs(Math.atan2(dy,dx)-car.h);if(b>Math.PI)b=2*Math.PI-b;
-    if(b<0.6&&(!best||d<best.d))best={...r,d};
+    if(b<(d>400?0.3:0.6)&&(!best||d<best.d))best={...r,d};
   }
   return best;
 }
@@ -316,7 +433,8 @@ function update(car,kmh){
   st.car=car;
   kmh=Math.max(0,Math.round(kmh));
   let lim=car.lim;const z=inZone(car);if(z)lim=30;
-  $('spd').textContent=kmh;$('lim').textContent=lim;
+  $('spd').textContent=kmh;$('lim').textContent=lim;$('mSpdN').textContent=kmh;$('mLim').textContent=lim;$('trip').textContent=((st.trip||0)/1000).toFixed(1)+' km';
+  $('mSpd').style.color=kmh>lim+2?'#ff6b5e':'';
   const frac=Math.min(1,kmh/140);const arc=$('arc');arc.setAttribute('stroke-dasharray',(405*frac).toFixed(1)+' 541');
   const c=ahead(car);
   $('nextC').textContent=c?Math.round(c.d)+' m':'–';
@@ -324,14 +442,16 @@ function update(car,kmh){
   arc.setAttribute('stroke',over?'#e8251a':(c&&kmh>c.adv?'#f5a524':'#3ccf8e'));
   const rp=repAhead(car),jn=juncAhead(car),H=[];
   if(c&&kmh>c.adv)H.push({d:c.d,f:()=>{setAlert(c.R<80?'bad':'warn','⤳',(c.d<15?'កំពុងនៅលើផ្លូវកោង':'ផ្លូវកោងខាងមុខ '+Math.round(c.d)+' m'),'ល្បឿនណែនាំ '+c.adv+' km/h · កាំ ~'+Math.round(c.R)+' m');beep(c.R<80?880:660)}});
-  if(rp)H.push({d:rp.d,f:()=>{setAlert('bad','⚑','ចាប់ល្បឿន'+(rp.k?' '+rp.k+' km/h':'')+' ខាងមុខ '+Math.round(rp.d)+' m',(rp.k&&kmh>rp.k?'អ្នក '+kmh+' km/h · បន្ថយល្បឿន! · ':'')+'រាយការណ៍ '+Math.max(1,Math.round((Date.now()-rp.t)/60000))+' នាទីមុន');alertSound('report','over')}});
+  if(rp)H.push({d:rp.d,rep:1,f:()=>{setAlert('bad','⚑','ចាប់ល្បឿន'+(rp.k?' '+rp.k+' km/h':'')+' ខាងមុខ '+Math.round(rp.d)+' m',(rp.k&&kmh>rp.k?'អ្នក '+kmh+' km/h · បន្ថយល្បឿន! · ':'')+'រាយការណ៍ '+Math.max(1,Math.round((Date.now()-rp.t)/60000))+' នាទីមុន');}});
   if(jn)H.push({d:jn.d,f:()=>{setAlert('warn',jn.fork?'⑂':'✚',(jn.fork?'ផ្លូវបំបែកខាងមុខ ':'ផ្លូវប្រសព្វខាងមុខ ')+Math.round(jn.d)+' m',jn.fork?'ជ្រើសផ្លូវឲ្យបានមុន ហើយបន្ថយល្បឿន':(jn.sig?'មានភ្លើងស្តុប · ':'')+'បន្ថយល្បឿន ហើយមើលឆ្វេងស្តាំ');alertSound(jn.fork?'fork':'junction','mid')}});
   H.sort((a,b)=>a.d-b.d);
-  if(H.length&&(H[0].d<200||!over))H[0].f();
+  if(rp){const st2=rp.d>300?1:2;if((repSaid[rp.t]||0)<st2){repSaid[rp.t]=st2;lastSaid.report=-1e9;alertSound('report','over')}}
+  if(H.length&&(H[0].d<200||!over||H[0].rep))H[0].f();
   else if(over){setAlert('bad','!','លើសល្បឿនកំណត់','កំណត់ '+lim+' km/h · អ្នក '+kmh+' km/h'+(z?' · តំបន់សាលារៀន':''));if(z)alertSound('school','over');else beep(990)}
   else if(z){setAlert('warn','⚑','តំបន់សាលារៀន','បន្ថយល្បឿនមកក្រោម 30 km/h');alertSound('school','mid')}
   else if(c){setAlert('','⤳',(c.d<15?'កំពុងនៅលើផ្លូវកោង':'ផ្លូវកោងខាងមុខ '+Math.round(c.d)+' m'),'ល្បឿនណែនាំ '+c.adv+' km/h · អ្នកកំពុងបើកល្អ')}
   else setAlert('','✓','ផ្លូវស្រួល','ល្បឿនកំណត់ '+lim+' km/h');
+  st.lastKmh=kmh;if(NAV.route)navTick(car);
   draw(car);
 }
 
@@ -348,6 +468,7 @@ function initMap(){
   hzLayer=L.layerGroup().addTo(LM);
   carMk=L.marker([11.5564,104.9282],{icon:L.divIcon({className:'',html:'<div class="car-ic"><div></div></div>',iconSize:[34,34],iconAnchor:[17,17]}),interactive:false,zIndexOffset:1000});
   LM.on('dragstart',()=>{follow=false;$('recenter').style.display='block'});
+  LM.on('contextmenu',e=>{if(st.mode==='gps'&&st.ll)startRoute(e.latlng.lat,e.latlng.lng,'ចំណុចលើផែនទី')});
   $('recenter').addEventListener('click',()=>{follow=true;$('recenter').style.display='none';if(st.car)moveCar(st.car)});
 }
 function moveCar(car){
@@ -386,7 +507,7 @@ let lastT=0;
 function loop(t){
   if(!st.run||st.mode!=='sim')return;
   const dt=lastT?Math.min(0.1,(t-lastT)/1000):0;lastT=t;
-  st.s+=st.v/3.6*dt*4;
+  const ds=st.v/3.6*dt*4;st.s+=ds;st.trip=(st.trip||0)+ds;
   if(st.s>=route[route.length-1].s-5)st.s=0;
   update(posAt(st.s),st.v);
   st.raf=requestAnimationFrame(loop);
@@ -421,6 +542,7 @@ function onPos(p){
   let kmh=speed!=null?speed*3.6:0,h=prev?Math.atan2(xy.y-prev.y,xy.x-prev.x):Math.PI/2;
   if(prev){const d=Math.hypot(xy.x-prev.x,xy.y-prev.y),dt=(now-prev.t)/1000;if(speed==null&&dt>0)kmh=d>3?d/dt*3.6:0;if(d<2)h=prev.h}
   if(heading!=null&&!isNaN(heading)&&kmh>3)h=Math.PI/2-heading*Math.PI/180;
+  if(prev){const dd=Math.hypot(xy.x-prev.x,xy.y-prev.y);if(dd>3&&dd<300)st.trip=(st.trip||0)+dd}
   prev={...xy,t:now,h};st.ll={lat,lon};
   if(!st.lastFetch||Math.hypot(xy.x-st.lastFetch.x,xy.y-st.lastFetch.y)>700){st.lastFetch=xy;fetchRoads(lat,lon).then(()=>{$('gpsMsg').style.display='none'}).catch(()=>{st.lastFetch=null;gpsNote('ទាញទិន្នន័យផ្លូវពី OpenStreetMap មិនបាន។ ល្បឿននៅតែបង្ហាញ។ នឹងព្យាយាមម្តងទៀត។')})}
   update({...xy,h,lim:+$('gl').value},kmh);
@@ -453,18 +575,19 @@ function startGps(){
 function stop(){try{st.lock&&st.lock.release()}catch(e){}st.lock=null;st.run=false;if(st.tgTimer){clearInterval(st.tgTimer);st.tgTimer=null}cancelAnimationFrame(st.raf);lastT=0;if(st.watch!=null){navigator.geolocation.clearWatch(st.watch);st.watch=null}$('go').textContent='ចាប់ផ្តើម'}
 $('go').addEventListener('click',()=>{
   if(st.run){stop();return}
+  st.trip=0;if(document.body.classList.contains('v-set'))setView('speed');
   unlockAudio();
   st.run=true;$('go').textContent='ឈប់';
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>st.lock=l).catch(()=>{})}catch(e){}
   if(st.mode==='sim'){st.raf=requestAnimationFrame(loop)}else if(!startGps())stop();
 });
 let repPos=null,repTimer=null;
-function closePick(){$('repPick').style.display='none';$('rep').style.display='block';clearTimeout(repTimer)}
+function closePick(){$('repPick').style.display='none';$('rep').style.display='';$('repBar').classList.remove('picking');clearTimeout(repTimer);measure()}
 $('rep').addEventListener('click',()=>{
   const m=$('repMsg');
   if(!st.car||(st.mode==='gps'&&!st.ll)){m.style.color='var(--amber)';m.textContent='ចុច «ចាប់ផ្តើម» ហើយរង់ចាំ GPS សិន។';return}
   repPos=st.mode==='sim'?{x:st.car.x+Math.cos(st.car.h)*150,y:st.car.y+Math.sin(st.car.h)*150}:{...st.ll};
-  $('rep').style.display='none';$('repPick').style.display='block';m.textContent='';
+  $('repBar').classList.add('picking');$('rep').style.display='none';$('repPick').style.display='block';m.textContent='';
   repTimer=setTimeout(closePick,10000);
 });
 $('repX').addEventListener('click',closePick);
@@ -487,8 +610,158 @@ function setMode(m){
 }
 $('mSim').addEventListener('click',()=>setMode('sim'));
 $('mGps').addEventListener('click',()=>setMode('gps'));
-fit();setMode('sim');
+/* ---------- directions (Nominatim search + OSRM route, both free OpenStreetMap services) ---------- */
+const NAV={route:null,steps:[],dest:null,layer:null,off:0,busy:false};
+const MOD={left:'ឆ្វេង',right:'ស្តាំ','slight left':'ឆ្វេងបន្តិច','slight right':'ស្តាំបន្តិច','sharp left':'ឆ្វេងខ្លាំង','sharp right':'ស្តាំខ្លាំង',straight:'ត្រង់',uturn:'ត្រឡប់ក្រោយ'};
+function insKm(st){
+  const m=st.maneuver||{},mod=MOD[m.modifier]||'',name=st.name?' · '+st.name:'';
+  switch(m.type){
+    case 'depart':return 'ចេញដំណើរ'+name;
+    case 'arrive':return 'ដល់គោលដៅ';
+    case 'roundabout':case 'rotary':case 'roundabout turn':return 'ចូលរង្វង់មូល ចេញផ្លូវទី '+(m.exit||1)+name;
+    case 'fork':return 'ផ្លូវបំបែក · កាន់ខាង'+mod+name;
+    case 'merge':return 'ចូលផ្លូវ'+name;
+    case 'on ramp':return 'ឡើងផ្លូវ'+(mod?' ខាង'+mod:'')+name;
+    case 'off ramp':return 'ចុះពីផ្លូវ'+(mod?' ខាង'+mod:'')+name;
+    case 'end of road':return 'ចុងផ្លូវ បត់'+mod+name;
+    case 'continue':case 'new name':return (m.modifier&&m.modifier!=='straight'?'បត់'+mod:'បន្តត្រង់')+name;
+    default:return (m.modifier==='straight'?'បន្តត្រង់':'បត់'+mod)+name;
+  }
+}
+const fmtD=d=>d>=1000?(d/1000).toFixed(1)+' km':Math.round(d/10)*10+' m';
+const fmtT=s=>s>=3600?Math.floor(s/3600)+' ម៉ោង '+Math.round(s%3600/60)+' នាទី':Math.max(1,Math.round(s/60))+' នាទី';
+function openNav(){if(st.mode!=='gps'||!st.ll){alertNote('សូមប្រើរបៀប «GPS ពិត» ហើយចុច «ចាប់ផ្តើម» ជាមុនសិន។');return}$('navPanel').hidden=false;setTimeout(()=>$('navQ').focus(),50)}
+function alertNote(t){setAlert('warn','🧭','ការណែនាំផ្លូវ',t)}
+$('navBtn').addEventListener('click',openNav);
+$('navClose').addEventListener('click',()=>{$('navPanel').hidden=true});
+$('navForm').addEventListener('submit',async e=>{
+  e.preventDefault();const q=$('navQ').value.trim(),box=$('navRes');if(!q)return;
+  box.textContent='កំពុងស្វែងរក…';
+  try{
+    const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=kh&accept-language=km,en&q='+encodeURIComponent(q)+(st.ll?'&viewbox='+(st.ll.lon-1)+','+(st.ll.lat+1)+','+(st.ll.lon+1)+','+(st.ll.lat-1):'');
+    const r=await fetch(u);const a=await r.json();box.innerHTML='';
+    if(!a.length){box.textContent='រកមិនឃើញ។ សាកវាយឈ្មោះជាអក្សរឡាតាំង ឬចុចឲ្យជាប់លើផែនទី។';return}
+    for(const x of a){const b=document.createElement('button');const n=document.createElement('span');n.textContent=x.name||x.display_name.split(',')[0];const sm=document.createElement('small');sm.textContent=x.display_name;b.append(n,sm);b.addEventListener('click',()=>startRoute(+x.lat,+x.lon,n.textContent));box.append(b)}
+  }catch(err){box.textContent='ស្វែងរកមិនបាន។ សូមពិនិត្យអ៊ីនធឺណិត។'}
+});
+async function startRoute(lat,lon,label){
+  $('navPanel').hidden=true;if(!st.ll)return;NAV.dest={lat,lon,label:label||'គោលដៅ'};NAV.busy=true;alertNote('កំពុងរកផ្លូវ…');
+  try{
+    const u=`https://router.project-osrm.org/route/v1/driving/${st.ll.lon},${st.ll.lat};${lon},${lat}?overview=full&geometries=geojson&steps=true`;
+    const j=await (await fetch(u)).json();if(!j.routes||!j.routes.length)throw 0;
+    const R=j.routes[0];NAV.route=R.geometry.coordinates.map(([x,y])=>({lat:y,lon:x}));
+    NAV.steps=R.legs[0].steps.map(s=>({ins:insKm(s),lat:s.maneuver.location[1],lon:s.maneuver.location[0]}));NAV.off=0;
+    $('navG').href=`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving`;
+    $('navBar').hidden=false;document.body.classList.add('navon');measureNav();drawRoute(true);navTick(st.car);
+  }catch(err){alertNote('រកផ្លូវមិនបាន។ សូមសាកម្តងទៀត។');NAV.route=null}
+  NAV.busy=false;
+}
+function stopNav(){NAV.route=null;NAV.steps=[];NAV.dest=null;$('navBar').hidden=true;document.body.classList.remove('navon');if(NAV.layer){NAV.layer.remove();NAV.layer=null}}
+$('navX').addEventListener('click',stopNav);
+function measureNav(){document.documentElement.style.setProperty('--navh',($('navBar').offsetHeight||70)+'px')}
+function drawRoute(fit){
+  if(!LM||!NAV.route)return;if(NAV.layer)NAV.layer.remove();
+  NAV.layer=L.layerGroup([L.polyline(NAV.route.map(p=>[p.lat,p.lon]),{color:'#2AABEE',weight:7,opacity:.85,interactive:false}),
+    L.circleMarker([NAV.dest.lat,NAV.dest.lon],{radius:9,color:'#fff',weight:3,fillColor:'#2AABEE',fillOpacity:1,interactive:false})]).addTo(LM);
+  if(fit){follow=false;$('recenter').style.display='block';LM.fitBounds(NAV.layer.getLayers()[0].getBounds(),{padding:[40,40]})}
+}
+function navTick(car){
+  if(!NAV.route||!origin||!car)return;
+  const P=NAV.route.map(p=>toXY(p.lat,p.lon));let bi=0,bd=1e9;
+  for(let i=1;i<P.length;i++){const d=segDist(car.x,car.y,P[i-1],P[i]);if(d<bd){bd=d;bi=i}}
+  let rem=Math.hypot(P[bi].x-car.x,P[bi].y-car.y);for(let i=bi+1;i<P.length;i++)rem+=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);
+  // next manoeuvre ahead of the car
+  let next=null,nd=1e9;
+  for(const s of NAV.steps.slice(1)){const q=toXY(s.lat,s.lon),d=Math.hypot(q.x-car.x,q.y-car.y);let b=Math.abs(Math.atan2(q.y-car.y,q.x-car.x)-car.h);if(b>Math.PI)b=2*Math.PI-b;if((b<1.4||d<25)&&d<nd){nd=d;next=s}}
+  if(rem<40){$('navIns').textContent='🏁 ដល់គោលដៅហើយ · '+NAV.dest.label;$('navSum').textContent='';return}
+  $('navIns').textContent=next?(next.ins+' · '+fmtD(nd)):'បន្តតាមផ្លូវពណ៌ខៀវ';
+  $('navSum').textContent='នៅសល់ '+fmtD(rem)+' · ប្រហែល '+fmtT(rem/Math.max(8,(st.lastKmh||40)/3.6))+' · '+NAV.dest.label;
+  measureNav();
+  NAV.off=bd>70?NAV.off+1:0;
+  if(NAV.off>=4&&!NAV.busy&&st.mode==='gps'){NAV.off=0;startRoute(NAV.dest.lat,NAV.dest.lon,NAV.dest.label)}
+}
+function measure(){const r=document.documentElement.style,fl=getComputedStyle($('repBar')).getPropertyValue('--fl').trim()==='1';r.setProperty('--tabh',$('tabs').offsetHeight+'px');r.setProperty('--rbh',(fl?0:$('repBar').offsetHeight)+'px')}
+function refreshMap(){measure();setTimeout(()=>{if(LM)LM.invalidateSize();fit();if(st.car)draw(st.car)},80)}
+function setView(v){
+  const full=document.body.classList.contains('full');document.body.className='v-'+v+(full&&v!=='set'?' full':'');
+  for(const b of document.querySelectorAll('#tabs [data-v]'))b.setAttribute('aria-pressed',String(b.dataset.v===v));
+  try{localStorage.setItem('view',v)}catch(e){}
+  window.scrollTo(0,0);refreshMap();
+  if(v!=='set'&&TG&&TG.requestFullscreen&&!TG.isFullscreen){try{TG.requestFullscreen()}catch(e){}}
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)setView(b.dataset.v)});
+$('go2').addEventListener('click',()=>$('go').click());
+function setFull(on){
+  document.body.classList.toggle('full',on);
+  const d=document,el=d.documentElement;
+  try{if(on){(el.requestFullscreen||el.webkitRequestFullscreen||(()=>{})).call(el)}else if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}}catch(e){}
+  if(on&&TG&&TG.requestFullscreen&&!TG.isFullscreen){try{TG.requestFullscreen()}catch(e){}}
+  if(on&&document.body.classList.contains('v-set'))setView('speed');
+  refreshMap();
+}
+$('fs').addEventListener('click',()=>setFull(true));
+$('mOv').addEventListener('click',()=>setView('speed'));
+document.querySelector('.gauge').addEventListener('click',()=>{if(!document.body.classList.contains('v-set'))setView('map')});
+$('fsExit').addEventListener('click',()=>setFull(false));
+new MutationObserver(()=>{const on=$('go').textContent==='ឈប់';$('go2').textContent=on?'■ ឈប់':'▶ ចាប់ផ្តើម';$('go2').classList.toggle('on',on)}).observe($('go'),{childList:true,characterData:true,subtree:true});
+addEventListener('resize',refreshMap);addEventListener('orientationchange',refreshMap);
+new ResizeObserver(measure).observe($('repBar'));
+const TEST=location.hash==='#test';
+if(!TEST)$('modes').style.display='none';
+fit();setMode(TEST?'sim':'gps');
+try{const v=localStorage.getItem('view');if(v==='speed'||v==='map')setView(v);else measure()}catch(e){measure()}
 }
 </script>
+<style id="clean">
+:root{--bg:#0e1113;--panel:#161a1e;--panel2:#1d2227;--line:#242a30;--dim:#8a949d}
+body{background:var(--bg)}
+button{border:0;background:var(--panel2);border-radius:12px}
+select{background:var(--panel2);border:0;border-radius:12px}
+/* tab bar: quiet segmented control */
+#tabs{background:rgba(14,17,19,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:0;gap:4px}
+#tabs button{background:transparent;color:var(--dim);font-weight:600;border-radius:12px}
+#tabs button[aria-pressed=true]{background:var(--panel2);color:var(--ink);border:0}
+#go2{background:var(--ok);color:#06251a;border-radius:12px}
+#go2.on{background:#c62f24;color:#fff}
+#fs{background:transparent;color:var(--dim)}
+/* settings page: settings only */
+.v-set .dash,.v-set .map{display:none}
+.v-set .wrap{padding-top:20px}
+h1{font-size:24px;letter-spacing:-.2px}
+.sub{margin-bottom:18px}
+.ctl{background:var(--panel);border:0;border-radius:20px;padding:18px;gap:16px}
+.row label{color:var(--ink);font-size:15px}
+.go{background:var(--ok);color:#06251a}
+.alert{border:0;border-radius:18px;background:var(--panel)}
+.alert.warn{background:#3b2b0b}
+.alert.bad{background:#4c1612}
+.alert b{font-weight:600}
+/* speedometer: no card, thin arc */
+.dash{background:transparent;border:0;padding:0}
+.gauge circle{stroke-width:9}
+.gauge .num strong{font-weight:700}
+.gauge .num small{letter-spacing:.5px}
+.side p{font-size:12px}
+.side p b{font-weight:600}
+.limit{box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+/* map */
+.map{border:0;border-radius:20px;background:var(--panel)}
+.legend{display:none}
+#mSpd{background:rgba(14,17,19,.85);border:0;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#navBtn{background:rgba(29,79,145,.92);border:0}
+#recenter{background:rgba(14,17,19,.85)}
+#navBar{border:0;background:#123a6b}
+/* report: lighter */
+#repBar{background:rgba(14,17,19,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:0}
+#rep{background:transparent;border:1.5px solid #8f6bd6;color:#dccdfb;font-weight:600;font-size:17px;min-height:54px}
+.v-map #repBar:not(.picking) #rep,.v-speed #repBar:not(.picking) #rep{background:#2a2140}
+#repPick .x{background:transparent;color:var(--dim)}
+.vrow button.has{background:#163a2b}
+details.adv summary{color:var(--dim)}
+#go{display:none}
+#snd,#tst{flex:1}
+#navBtn{top:auto;bottom:calc(104px + env(safe-area-inset-bottom));border-radius:14px}
+.v-map #repBar:not(.picking) #repMsg{bottom:calc(160px + env(safe-area-inset-bottom))}
+</style>
 </body>
 </html>
