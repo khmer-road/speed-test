@@ -77,7 +77,7 @@ h1{font-size:22px;margin:0 0 4px;font-weight:700}
 <div id="navPanel" hidden>
   <div class="np"><b>ទៅណា?</b><button id="navClose" aria-label="បិទ">✕</button></div>
   <form id="navForm"><input id="navQ" type="search" placeholder="ឧ. Aeon Mall Sen Sok, Kampot" autocomplete="off"><button>ស្វែងរក</button></form>
-  <p class="note">ឬចុចឲ្យជាប់លើផែនទី ដើម្បីជ្រើសគោលដៅ។</p>
+  <p class="note">វាយឈ្មោះ (ខ្មែរ ឬឡាតាំង) · បិទភ្ជាប់លេខទីតាំងពី Google Maps (ឧ. 11.55, 104.92) · ឬចុចឲ្យជាប់លើផែនទី។</p>
   <div id="navRes"></div>
 </div>
 <div id="alert" class="alert" role="status" aria-live="assertive"><div class="ic">✓</div><div><b>ផ្លូវស្រួល</b><span>ចុច «ចាប់ផ្តើម» ដើម្បីសាកល្បង</span></div></div>
@@ -520,7 +520,7 @@ function loop(t){
 let origin=null,prev=null;
 const toXY=(lat,lon)=>({x:(lon-origin.lon)*111320*Math.cos(origin.lat*Math.PI/180),y:(lat-origin.lat)*110540});
 async function fetchRoads(lat,lon){
-  const q=`[out:json][timeout:20];way(around:1500,${lat},${lon})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential)$"];out geom;nwr(around:1500,${lat},${lon})[amenity=school];out center;node(around:1500,${lat},${lon})[highway=traffic_signals];out;`;
+  const q=`[out:json][timeout:20];way(around:1500,${lat},${lon})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified)(_link)?$"];out geom;nwr(around:1500,${lat},${lon})[amenity=school];out center;node(around:1500,${lat},${lon})[highway=traffic_signals];out;`;
   const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
   if(!r.ok)throw new Error('overpass '+r.status);
   const j=await r.json();const ways=[];curves=[];zones=[];juncs=[];
@@ -547,7 +547,7 @@ function onPos(p){
   if(heading!=null&&!isNaN(heading)&&kmh>3)h=Math.PI/2-heading*Math.PI/180;
   if(prev){const dd=Math.hypot(xy.x-prev.x,xy.y-prev.y);if(dd>3&&dd<300)st.trip=(st.trip||0)+dd}
   prev={...xy,t:now,h};st.ll={lat,lon};
-  if(!st.lastFetch||Math.hypot(xy.x-st.lastFetch.x,xy.y-st.lastFetch.y)>700){st.lastFetch=xy;fetchRoads(lat,lon).then(()=>{$('gpsMsg').style.display='none'}).catch(()=>{st.lastFetch=null;gpsNote('ទាញទិន្នន័យផ្លូវពី OpenStreetMap មិនបាន។ ល្បឿននៅតែបង្ហាញ។ នឹងព្យាយាមម្តងទៀត។')})}
+  if(!st.fetching&&Date.now()-(st.failT||0)>20000&&(!st.lastFetch||Math.hypot(xy.x-st.lastFetch.x,xy.y-st.lastFetch.y)>700)){st.lastFetch=xy;st.fetching=true;fetchRoads(lat,lon).then(()=>{st.fetching=false;$('gpsMsg').style.display='none'}).catch(()=>{st.fetching=false;st.failT=Date.now();st.lastFetch=null;gpsNote('ទាញទិន្នន័យផ្លូវពី OpenStreetMap មិនបាន។ ល្បឿននៅតែបង្ហាញ។ នឹងព្យាយាមម្តងទៀត។')})}
   update({...xy,h,lim:+$('gl').value},kmh);
 }
 function gpsNote(t){const m=$('gpsMsg');m.style.display='block';m.textContent=t}
@@ -662,13 +662,21 @@ $('navBtn').addEventListener('click',openNav);
 $('navClose').addEventListener('click',()=>{$('navPanel').hidden=true});
 $('navForm').addEventListener('submit',async e=>{
   e.preventDefault();const q=$('navQ').value.trim(),box=$('navRes');if(!q)return;
+  // coordinates or a pasted Google Maps link
+  const cm=q.match(/(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{2,3}\.\d{3,})/);
+  if(cm){const la=+cm[1],lo=+cm[2];if(la>9&&la<15.5&&lo>102&&lo<108.5){startRoute(la,lo,'ទីតាំងដែលបានបិទភ្ជាប់');return}}
+  if(/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl)/i.test(q)){box.textContent='តំណខ្លី Google Maps មិនអាចអានបានទេ។ សូមចុចឲ្យជាប់លើទីតាំងក្នុង Google Maps ហើយចម្លងលេខ (ឧ. 11.55, 104.92) មកបិទភ្ជាប់។';return}
   box.textContent='កំពុងស្វែងរក…';
-  try{
-    const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=kh&accept-language=km,en&q='+encodeURIComponent(q)+(st.ll?'&viewbox='+(st.ll.lon-1)+','+(st.ll.lat+1)+','+(st.ll.lon+1)+','+(st.ll.lat-1):'');
-    const r=await fetch(u);const a=await r.json();box.innerHTML='';
-    if(!a.length){box.textContent='រកមិនឃើញ។ សាកវាយឈ្មោះជាអក្សរឡាតាំង ឬចុចឲ្យជាប់លើផែនទី។';return}
-    for(const x of a){const b=document.createElement('button');const n=document.createElement('span');n.textContent=x.name||x.display_name.split(',')[0];const sm=document.createElement('small');sm.textContent=x.display_name;b.append(n,sm);b.addEventListener('click',()=>startRoute(+x.lat,+x.lon,n.textContent));box.append(b)}
-  }catch(err){box.textContent='ស្វែងរកមិនបាន។ សូមពិនិត្យអ៊ីនធឺណិត។'}
+  const near=st.ll?st.ll:{lat:11.56,lon:104.92};
+  const nom=fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=kh&accept-language=km,en&q='+encodeURIComponent(q)).then(r=>r.json()).then(a=>a.map(x=>({lat:+x.lat,lon:+x.lon,n:x.name||x.display_name.split(',')[0],d:x.display_name}))).catch(()=>[]);
+  const pho=fetch('https://photon.komoot.io/api/?limit=8&bbox=102.3,10.0,107.7,14.8&lat='+near.lat+'&lon='+near.lon+'&q='+encodeURIComponent(q)).then(r=>r.json()).then(j=>(j.features||[]).filter(f=>!f.properties.countrycode||f.properties.countrycode==='KH').map(f=>{const p=f.properties;return{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],n:p.name||p.street||'?',d:[p.street,p.district,p.city,p.state].filter(Boolean).join(', ')}})).catch(()=>[]);
+  const all=[...await nom,...await pho],res=[];
+  const dk=(x)=>{const dy=(x.lat-near.lat)*111,dx=(x.lon-near.lon)*109;return Math.hypot(dx,dy)};
+  for(const x of all){if(!res.some(y=>Math.abs(y.lat-x.lat)<.0015&&Math.abs(y.lon-x.lon)<.0015))res.push(x)}
+  res.sort((p,q)=>dk(p)-dk(q));
+  box.innerHTML='';
+  if(!res.length){box.textContent='រកមិនឃើញ។ សាកវាយជាអក្សរឡាតាំង (ឧ. Aeon Mall), បិទភ្ជាប់លេខទីតាំងពី Google Maps (ឧ. 11.55, 104.92), ឬចុចឲ្យជាប់លើផែនទី។';return}
+  for(const x of res.slice(0,10)){const b=document.createElement('button');const n=document.createElement('span');n.textContent=x.n;const sm=document.createElement('small');sm.textContent=(x.d||'')+' · '+fmtD(dk(x)*1000);b.append(n,sm);b.addEventListener('click',()=>startRoute(x.lat,x.lon,x.n));box.append(b)}
 });
 async function startRoute(lat,lon,label){
   $('navPanel').hidden=true;if(!st.ll)return;NAV.dest={lat,lon,label:label||'គោលដៅ'};NAV.busy=true;alertNote('កំពុងរកផ្លូវ…');
@@ -704,9 +712,11 @@ function drawRoute(fit){
 }
 function navTick(car){
   if(!NAV.route||!NAV.started||!origin||!car)return;
-  const P=NAV.route.map(p=>toXY(p.lat,p.lon));let bi=0,bd=1e9;
-  for(let i=1;i<P.length;i++){const d=segDist(car.x,car.y,P[i-1],P[i]);if(d<bd){bd=d;bi=i}}
-  let rem=Math.hypot(P[bi].x-car.x,P[bi].y-car.y);for(let i=bi+1;i<P.length;i++)rem+=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);
+  if(NAV.Psrc!==NAV.route){NAV.Psrc=NAV.route;NAV.P=NAV.route.map(p=>toXY(p.lat,p.lon));NAV.cum=[0];for(let i=1;i<NAV.P.length;i++)NAV.cum[i]=NAV.cum[i-1]+Math.hypot(NAV.P[i].x-NAV.P[i-1].x,NAV.P[i].y-NAV.P[i-1].y);NAV.bi=1}
+  const P=NAV.P;let bi=0,bd=1e9;
+  const scan=(a,b)=>{for(let i=Math.max(1,a);i<Math.min(P.length,b);i++){const d=segDist(car.x,car.y,P[i-1],P[i]);if(d<bd){bd=d;bi=i}}};
+  scan((NAV.bi||1)-30,(NAV.bi||1)+300);if(bd>60)scan(1,P.length);NAV.bi=bi;
+  let rem=Math.hypot(P[bi].x-car.x,P[bi].y-car.y)+NAV.cum[P.length-1]-NAV.cum[bi];
   // next manoeuvre ahead of the car
   let next=null,nd=1e9;
   for(const s of NAV.steps.slice(1)){const q=toXY(s.lat,s.lon),d=Math.hypot(q.x-car.x,q.y-car.y);let b=Math.abs(Math.atan2(q.y-car.y,q.x-car.x)-car.h);if(b>Math.PI)b=2*Math.PI-b;if((b<1.4||d<25)&&d<nd){nd=d;next=s}}
