@@ -41,12 +41,13 @@ body.full #alert{padding-right:60px}
 body.full.v-speed .wrap{padding-top:8px}
 </style>
 <nav id="tabs">
+  <button id="go2">▶ ចាប់ផ្តើម</button>
   <button data-v="speed" aria-pressed="false">ល្បឿន</button>
   <button data-v="map" aria-pressed="false">ផែនទី</button>
   <button data-v="set" aria-pressed="true" aria-label="ការកំណត់">⚙<span class="tl"> កំណត់</span></button>
-  <button id="go2">▶ ចាប់ផ្តើម</button>
   <button id="fs" aria-label="ពេញអេក្រង់" title="ពេញអេក្រង់">⛶</button>
 </nav>
+<div id="startBig" hidden><button id="sbGo"><span class="i">▶</span><b>ចាប់ផ្តើម</b><small>បើក GPS · ព្រមានល្បឿន</small></button></div>
 <button id="fsExit" aria-label="ចេញពីពេញអេក្រង់">✕</button>
 <div class="wrap">
 
@@ -749,6 +750,13 @@ const TEST=location.hash==='#test';
 if(!TEST)$('modes').style.display='none';
 fit();setMode(TEST?'sim':'gps');
 try{const v=localStorage.getItem('view');if(v==='speed'||v==='map')setView(v);else measure()}catch(e){measure()}
+// auto-start GPS on open; sound + screen-lock need a first tap
+const sb=$('startBig');if(!TEST)sb.hidden=false;
+$('sbGo').addEventListener('click',()=>{sb.hidden=true;if(!st.run)$('go').click();if(document.body.classList.contains('v-set'))setView('speed')});
+new MutationObserver(()=>{if(st.run)sb.hidden=true}).observe($('go'),{childList:true,subtree:true});
+const firstTap=()=>{unlockAudio();if(st.run&&!st.lock){try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>st.lock=l).catch(()=>{})}catch(e){}}};
+addEventListener('pointerdown',firstTap,{once:true,capture:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&st.run&&(!st.lock||st.lock.released)){try{navigator.wakeLock.request('screen').then(l=>st.lock=l).catch(()=>{})}catch(e){}}});
 }
 </script>
 <style id="clean">
@@ -811,6 +819,13 @@ details.adv summary{color:var(--dim)}
 #nsX{width:56px;min-height:56px;border:0;border-radius:28px;background:#2a3036;color:#fff;font-size:20px}
 body.navpre #repBar,body.navpre #mOv,body.navpre #navBtn{visibility:hidden}
 body.navpre #navBar,body.navpre #alert{display:none}
+
+#startBig{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;background:rgba(11,13,15,.92)}
+#startBig[hidden]{display:none}
+#sbGo{width:min(62vw,62vh,260px);aspect-ratio:1;border-radius:50%;border:0;background:#3ddc84;color:#06251a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 0 0 14px rgba(61,220,132,.15),0 0 0 28px rgba(61,220,132,.07);font-family:inherit}
+#sbGo .i{font-size:54px;line-height:1}
+#sbGo b{font-size:30px}
+#sbGo small{font-size:14px;opacity:.8}
 </style>
 </body>
 </html>
