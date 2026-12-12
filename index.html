@@ -6,6 +6,8 @@
 <title>ព្រមានល្បឿន និងផ្លូវកោង</title>
 <meta name="claude:search" content="A car dashboard style test page with a large speedometer, speed limit badge and curve warnings. The driver can run a simulated drive along a sample road with sharp curves and a school zone, adjusting speed with a slider, or use phone GPS when the page is hosted. Dark control-room look with red alarm banner, similar to a speed camera or curve warning app.">
 <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -74,10 +76,18 @@ h1{font-size:22px;margin:0 0 4px;font-weight:700}
 <style>
 .map{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
 .map canvas{display:block;width:100%;height:220px}
+#lmap{display:none;height:300px;background:#1b1f23}
+.leaflet-container{font:12px system-ui,sans-serif}
+.car-ic{width:34px;height:34px;display:flex;align-items:center;justify-content:center}
+.car-ic div{width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:26px solid #fff;filter:drop-shadow(0 0 3px #2AABEE)}
+#recenter{position:absolute;right:10px;bottom:10px;z-index:500;display:none;min-height:40px;font-size:14px;background:#22272c}
+.map{position:relative}
+button,select{touch-action:manipulation}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 14px;font-size:13px;color:var(--dim);border-top:1px solid var(--line)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
 </style>
 <div class="map">
+  <div id="lmap" aria-label="ផែនទី"></div><button id="recenter">⌖ តាមឡាន</button>
   <canvas id="cv" aria-label="ផែនទីផ្លូវ"></canvas>
   <div class="legend"><span><i style="background:#e8251a"></i>ផ្លូវកោងខ្លាំង</span><span><i style="background:#f5a524"></i>ផ្លូវកោងមធ្យម</span><span><i style="background:#6aa8ff"></i>តំបន់សាលារៀន</span><span><i style="background:transparent;border:2px solid #fff;border-radius:2px"></i>ផ្លូវប្រសព្វ</span><span><i style="background:#b78cff"></i>របាយការណ៍</span><span><i style="background:#fff"></i>ឡាន</span></div>
 </div>
@@ -101,10 +111,9 @@ select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);
   <div class="row" id="simRow"><label for="sl">ល្បឿនសាកល្បង <b id="slv">60</b> km/h</label><input id="sl" type="range" min="0" max="120" step="5" value="60"></div>
   <div class="row"><label for="dist">ព្រមានមុនចម្ងាយ</label><select id="dist"><option value="300">300 m</option><option value="500" selected>500 m</option><option value="800">800 m</option></select></div>
   <div class="row" id="gpsLimRow" style="display:none"><label for="gl">ល្បឿនកំណត់ (GPS)</label><select id="gl"><option>40</option><option selected>60</option><option>80</option><option>90</option><option>100</option></select></div>
-  <div class="row"><button id="rep" style="flex:1;border-color:#b78cff">⚑ រាយការណ៍ការត្រួតពិនិត្យនៅទីនេះ</button></div>
-  <p class="note" id="repMsg"></p>
   <div class="row"><button class="go" id="go">ចាប់ផ្តើម</button><button id="snd" aria-pressed="true">សំឡេង: បើក</button><button id="tst">សាកសំឡេង</button></div>
   <p class="note" id="gpsMsg"></p>
+  <details class="adv"><summary>ការកំណត់សំឡេង (ស្តាប់ ឬថតសំឡេងថ្មី)</summary>
   <div class="voice">
     <b>សំឡេងប្រាប់ជាភាសាខ្មែរ</b>
     <p class="note">មានសំឡេង AI ជាភាសាខ្មែររួចហើយ ចុច «ស្តាប់» ដើម្បីស្តាប់។ បើចង់ប្រើសំឡេងខ្លួនឯង ចុច «ថត» ហើយនិយាយ រួចចុច «ឈប់» (ដំណើរការលើ khmer-road.github.io)។</p>
@@ -112,9 +121,31 @@ select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);
     <p class="note" id="vmsg"></p>
   </div>
   <p class="note">ល្បឿនណែនាំនៅផ្លូវកោង = √(2.8 m/s² × កាំ)។ ទំព័រនេះជាជំនួយប៉ុណ្ណោះ សូមមើលផ្លាកសញ្ញាផ្លូវជានិច្ច។</p>
+  </details>
 </div>
 
 </div>
+<style>
+.adv summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:44px;display:flex;align-items:center}
+.adv[open] summary{color:var(--ink)}
+.wrap{padding-bottom:120px}
+#repBar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(22,25,28,.94);border-top:1px solid var(--line);z-index:9}
+#repBar .in{max-width:560px;margin:0 auto}
+#rep{width:100%;min-height:60px;font-size:19px;font-weight:700;background:#3b2a5c;border:2px solid #b78cff;border-radius:14px}
+#repPick{display:none}
+#repPick p{margin:0 0 8px;font-size:15px;text-align:center}
+#repPick .g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#repPick .g button{min-height:60px;font:700 22px "Inter Tight",sans-serif;background:#fff;color:#111;border:6px solid #e8251a;border-radius:50%;aspect-ratio:1;padding:0}
+#repPick .x{width:100%;margin-top:8px;min-height:44px;background:transparent}
+#repMsg{margin:6px 0 0;text-align:center;font-size:14px;color:var(--ok);min-height:1px}
+</style>
+<div id="repBar"><div class="in">
+  <button id="rep">⚑ រាយការណ៍ការត្រួតពិនិត្យល្បឿន</button>
+  <div id="repPick"><p>ប៉ូលិសចាប់ល្បឿនប៉ុន្មាន km/h?</p>
+    <div class="g"><button data-k="30">30</button><button data-k="40">40</button><button data-k="60">60</button><button data-k="80">80</button><button data-k="90">90</button></div>
+    <button class="x" id="repX">បោះបង់</button></div>
+  <p id="repMsg"></p>
+</div></div>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -269,7 +300,7 @@ function loadRep(){try{return JSON.parse(localStorage.getItem('reports')||'[]').
 function saveRep(a){try{localStorage.setItem('reports',JSON.stringify(a))}catch(e){}}
 function reportPts(){
   if(st.mode==='sim')return simReports.filter(r=>Date.now()-r.t<REP_TTL);
-  if(!origin)return[];return loadRep().map(r=>({...toXY(r.lat,r.lon),t:r.t}));
+  if(!origin)return[];return loadRep().map(r=>({...toXY(r.lat,r.lon),t:r.t,k:r.k}));
 }
 function repAhead(car){
   const D=+$('dist').value;let best=null;
@@ -292,7 +323,7 @@ function update(car,kmh){
   arc.setAttribute('stroke',over?'#e8251a':(c&&kmh>c.adv?'#f5a524':'#3ccf8e'));
   const rp=repAhead(car),jn=juncAhead(car),H=[];
   if(c&&kmh>c.adv)H.push({d:c.d,f:()=>{setAlert(c.R<80?'bad':'warn','⤳',(c.d<15?'កំពុងនៅលើផ្លូវកោង':'ផ្លូវកោងខាងមុខ '+Math.round(c.d)+' m'),'ល្បឿនណែនាំ '+c.adv+' km/h · កាំ ~'+Math.round(c.R)+' m');beep(c.R<80?880:660)}});
-  if(rp)H.push({d:rp.d,f:()=>{setAlert('bad','⚑','ការត្រួតពិនិត្យល្បឿនខាងមុខ '+Math.round(rp.d)+' m','រាយការណ៍ '+Math.max(1,Math.round((Date.now()-rp.t)/60000))+' នាទីមុន · ល្បឿនកំណត់ '+lim+' km/h');alertSound('report','over')}});
+  if(rp)H.push({d:rp.d,f:()=>{setAlert('bad','⚑','ចាប់ល្បឿន'+(rp.k?' '+rp.k+' km/h':'')+' ខាងមុខ '+Math.round(rp.d)+' m',(rp.k&&kmh>rp.k?'អ្នក '+kmh+' km/h · បន្ថយល្បឿន! · ':'')+'រាយការណ៍ '+Math.max(1,Math.round((Date.now()-rp.t)/60000))+' នាទីមុន');alertSound('report','over')}});
   if(jn)H.push({d:jn.d,f:()=>{setAlert('warn',jn.fork?'⑂':'✚',(jn.fork?'ផ្លូវបំបែកខាងមុខ ':'ផ្លូវប្រសព្វខាងមុខ ')+Math.round(jn.d)+' m',jn.fork?'ជ្រើសផ្លូវឲ្យបានមុន ហើយបន្ថយល្បឿន':(jn.sig?'មានភ្លើងស្តុប · ':'')+'បន្ថយល្បឿន ហើយមើលឆ្វេងស្តាំ');alertSound(jn.fork?'fork':'junction','mid')}});
   H.sort((a,b)=>a.d-b.d);
   if(H.length&&(H[0].d<200||!over))H[0].f();
@@ -305,9 +336,37 @@ function update(car,kmh){
 
 /* ---------- map ---------- */
 const cv=$('cv');let ctx=cv.getContext('2d');
+/* ---------- real map for GPS mode (Leaflet + CARTO dark tiles) ---------- */
+let LM=null,carMk=null,hzLayer=null,follow=true,followTimer=null;
+const toLL=p=>[origin.lat+p.y/110540,origin.lon+p.x/(111320*Math.cos(origin.lat*Math.PI/180))];
+function initMap(){
+  if(LM||!window.L)return;
+  LM=L.map('lmap',{zoomControl:false,attributionControl:true}).setView([11.5564,104.9282],16);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',
+    attribution:'© OpenStreetMap contributors © CARTO'}).addTo(LM);
+  hzLayer=L.layerGroup().addTo(LM);
+  carMk=L.marker([11.5564,104.9282],{icon:L.divIcon({className:'',html:'<div class="car-ic"><div></div></div>',iconSize:[34,34],iconAnchor:[17,17]}),interactive:false,zIndexOffset:1000});
+  LM.on('dragstart',()=>{follow=false;$('recenter').style.display='block'});
+  $('recenter').addEventListener('click',()=>{follow=true;$('recenter').style.display='none';if(st.car)moveCar(st.car)});
+}
+function moveCar(car){
+  if(!origin)return;const ll=toLL(car);
+  if(!LM.hasLayer(carMk))carMk.addTo(LM);
+  carMk.setLatLng(ll);const el=carMk.getElement();
+  if(el)el.firstChild.style.transform='rotate('+(90-car.h*180/Math.PI)+'deg)';
+  if(follow)LM.panTo(ll,{animate:true,duration:.6});
+}
+function drawHazards(){
+  if(!LM||!origin)return;hzLayer.clearLayers();
+  for(const c of curves)L.polyline(c.pts.map(toLL),{color:c.R<80?'#e8251a':'#f5a524',weight:7,opacity:.9,interactive:false}).addTo(hzLayer);
+  for(const z of zones)L.circle(toLL(z),{radius:z.r,color:'#6aa8ff',weight:1,fillOpacity:.15,interactive:false}).addTo(hzLayer);
+  for(const j of juncs)L.circleMarker(toLL(j),{radius:7,color:'#fff',weight:3,fill:false,interactive:false}).addTo(hzLayer);
+  for(const r of reportPts())L.circleMarker(toLL(r),{radius:9,color:'#b78cff',fillColor:'#b78cff',fillOpacity:.9,interactive:false}).bindTooltip(r.k?r.k+' km/h':'').addTo(hzLayer);
+}
 function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0)}
 new ResizeObserver(fit).observe(cv);
 function draw(car){
+  if(st.mode==='gps'&&LM){if(car)moveCar(car);return}
   const w=cv.clientWidth,h=cv.clientHeight;ctx.clearRect(0,0,w,h);if(!car)return;
   const sc=Math.min(w,h)/900;ctx.save();ctx.translate(w/2,h*0.62);ctx.rotate(-car.h-Math.PI/2);ctx.scale(sc,-sc);ctx.translate(-car.x,-car.y);
   ctx.lineCap='round';ctx.lineJoin='round';
@@ -342,7 +401,7 @@ async function fetchRoads(lat,lon){
   const j=await r.json();const ways=[];curves=[];zones=[];juncs=[];
   const MAJOR=/^(motorway|trunk|primary|secondary)(_link)?$/,seen=new Map(),sig=[];
   for(const e of j.elements){
-    if(e.type==='way'&&e.geometry&&!(e.tags&&e.tags.amenity)){const pts=e.geometry.map(g=>toXY(g.lat,g.lon));const wi=ways.length;ways.push(pts);curves.push(...findCurves(pts).map(c=>({...c,w:wi})));
+    if(e.type==='way'&&e.geometry&&!(e.tags&&e.tags.amenity)){const pts=e.geometry.map(g=>toXY(g.lat,g.lon));const wi=ways.length;ways.push(pts);if(!/^(residential|living_street|service)$/.test(e.tags&&e.tags.highway||''))curves.push(...findCurves(pts).map(c=>({...c,w:wi})));
       const major=MAJOR.test(e.tags&&e.tags.highway||''),rk=e.tags&&(e.tags.ref||e.tags.name)||('w'+e.id);
       const L=e.geometry.length;e.geometry.forEach((g,i)=>{const k=g.lat.toFixed(6)+','+g.lon.toFixed(6);const v=seen.get(k)||{n:0,end:0,major:0,mk:new Set(),lat:g.lat,lon:g.lon};const isEnd=(i===0||i===L-1);v.n+=isEnd?1:2;if(isEnd)v.end++;if(major){v.major++;v.mk.add(rk)}seen.set(k,v)})}
     if(e.tags&&e.tags.amenity==='school'){const c=e.center||e;if(c.lat!=null){const p=toXY(c.lat,c.lon);zones.push({...p,r:150})}}
@@ -350,7 +409,7 @@ async function fetchRoads(lat,lon){
   }
   for(const v of seen.values())if(v.n>=3&&v.mk.size>=2){const p=toXY(v.lat,v.lon);if(!juncs.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<40))juncs.push({...p,sig:false,fork:v.n===3&&v.end===3})}
   for(const p of sig){const near=juncs.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<40);if(near)near.sig=true}
-  st.ways=ways;
+  st.ways=ways;drawHazards();
 }
 function onPos(p){
   const {latitude:lat,longitude:lon,heading,accuracy}=p.coords;let speed=p.coords.speed;
@@ -398,14 +457,21 @@ $('go').addEventListener('click',()=>{
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>st.lock=l).catch(()=>{})}catch(e){}
   if(st.mode==='sim'){st.raf=requestAnimationFrame(loop)}else if(!startGps())stop();
 });
+let repPos=null,repTimer=null;
+function closePick(){$('repPick').style.display='none';$('rep').style.display='block';clearTimeout(repTimer)}
 $('rep').addEventListener('click',()=>{
   const m=$('repMsg');
-  if(st.mode==='sim'){if(!st.car){m.textContent='ចុច «ចាប់ផ្តើម» ជាមុនសិន។';return}
-    const ahead=150;simReports.push({x:st.car.x+Math.cos(st.car.h)*ahead,y:st.car.y+Math.sin(st.car.h)*ahead,t:Date.now()});
-    m.textContent='បានរាយការណ៍ (សាកល្បង) នៅខាងមុខ 150 m។ ស្តាប់ការព្រមាន។';draw(st.car);return}
-  if(!st.ll){m.textContent='រង់ចាំសញ្ញា GPS សិន ទើបរាយការណ៍បាន។';return}
-  const a=loadRep();a.push({lat:st.ll.lat,lon:st.ll.lon,t:Date.now()});saveRep(a);
-  m.textContent='បានរក្សាទុក 2 ម៉ោង (ក្នុងទូរស័ព្ទនេះប៉ុណ្ណោះ)។';
+  if(!st.car||(st.mode==='gps'&&!st.ll)){m.style.color='var(--amber)';m.textContent='ចុច «ចាប់ផ្តើម» ហើយរង់ចាំ GPS សិន។';return}
+  repPos=st.mode==='sim'?{x:st.car.x+Math.cos(st.car.h)*150,y:st.car.y+Math.sin(st.car.h)*150}:{...st.ll};
+  $('rep').style.display='none';$('repPick').style.display='block';m.textContent='';
+  repTimer=setTimeout(closePick,10000);
+});
+$('repX').addEventListener('click',closePick);
+$('repPick').addEventListener('click',e=>{
+  const b=e.target.closest('[data-k]');if(!b||!repPos)return;const k=+b.dataset.k,m=$('repMsg');
+  if(st.mode==='sim'){simReports.push({...repPos,t:Date.now(),k});m.textContent='✓ បានរាយការណ៍ '+k+' km/h (សាកល្បង) នៅខាងមុខ 150 m';if(st.car)draw(st.car)}
+  else{const a=loadRep();a.push({lat:repPos.lat,lon:repPos.lon,t:Date.now(),k});saveRep(a);drawHazards();m.textContent='✓ បានរាយការណ៍ '+k+' km/h · រក្សាទុក 2 ម៉ោង'}
+  m.style.color='var(--ok)';closePick();setTimeout(()=>{m.textContent=''},6000);
 });
 $('tst').addEventListener('click',()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}play('test')});
 $('sl').addEventListener('input',e=>{st.v=+e.target.value;$('slv').textContent=st.v});
@@ -414,6 +480,7 @@ function setMode(m){
   stop();st.mode=m;$('mSim').setAttribute('aria-pressed',m==='sim');$('mGps').setAttribute('aria-pressed',m==='gps');
   $('simRow').style.display=m==='sim'?'flex':'none';$('gpsLimRow').style.display=m==='gps'?'flex':'none';
   $('gpsMsg').style.display='none';
+  const g=m==='gps'&&!!window.L;$('lmap').style.display=g?'block':'none';$('cv').style.display=g?'none':'block';if(g){initMap();setTimeout(()=>LM&&LM.invalidateSize(),50)}
   if(m==='sim'){buildSim();st.s=0;update(posAt(0),0);setAlert('','✓','ផ្លូវស្រួល','ចុច «ចាប់ផ្តើម» ដើម្បីសាកល្បង')}
   else{curves=[];zones=[];juncs=[];st.ways=[];origin=null;prev=null;st.lastFetch=null;$('spd').textContent=0;$('nextC').textContent='–';draw(null);setAlert('','⌖','របៀប GPS','ចុច «ចាប់ផ្តើម» ហើយអនុញ្ញាតឲ្យប្រើទីតាំង')}
 }
