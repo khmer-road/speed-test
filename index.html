@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ព្រមានល្បឿន និងផ្លូវកោង</title>
 <meta name="claude:search" content="A car dashboard style test page with a large speedometer, speed limit badge and curve warnings. The driver can run a simulated drive along a sample road with sharp curves and a school zone, adjusting speed with a slider, or use phone GPS when the page is hosted. Dark control-room look with red alarm banner, similar to a speed camera or curve warning app.">
+<script src="https://telegram.org/js/telegram-web-app.js?65"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -339,16 +340,16 @@ async function fetchRoads(lat,lon){
   const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
   if(!r.ok)throw new Error('overpass '+r.status);
   const j=await r.json();const ways=[];curves=[];zones=[];juncs=[];
-  const MAJOR=/^(motorway|trunk|primary|secondary|tertiary)$/,seen=new Map(),sig=[];
+  const MAJOR=/^(motorway|trunk|primary|secondary)(_link)?$/,seen=new Map(),sig=[];
   for(const e of j.elements){
     if(e.type==='way'&&e.geometry&&!(e.tags&&e.tags.amenity)){const pts=e.geometry.map(g=>toXY(g.lat,g.lon));const wi=ways.length;ways.push(pts);curves.push(...findCurves(pts).map(c=>({...c,w:wi})));
-      const major=MAJOR.test(e.tags&&e.tags.highway||'');
-      const L=e.geometry.length;e.geometry.forEach((g,i)=>{const k=g.lat.toFixed(6)+','+g.lon.toFixed(6);const v=seen.get(k)||{n:0,end:0,major:0,lat:g.lat,lon:g.lon};const isEnd=(i===0||i===L-1);v.n+=isEnd?1:2;if(isEnd)v.end++;if(major)v.major++;seen.set(k,v)})}
+      const major=MAJOR.test(e.tags&&e.tags.highway||''),rk=e.tags&&(e.tags.ref||e.tags.name)||('w'+e.id);
+      const L=e.geometry.length;e.geometry.forEach((g,i)=>{const k=g.lat.toFixed(6)+','+g.lon.toFixed(6);const v=seen.get(k)||{n:0,end:0,major:0,mk:new Set(),lat:g.lat,lon:g.lon};const isEnd=(i===0||i===L-1);v.n+=isEnd?1:2;if(isEnd)v.end++;if(major){v.major++;v.mk.add(rk)}seen.set(k,v)})}
     if(e.tags&&e.tags.amenity==='school'){const c=e.center||e;if(c.lat!=null){const p=toXY(c.lat,c.lon);zones.push({...p,r:150})}}
     if(e.type==='node'&&e.tags&&e.tags.highway==='traffic_signals')sig.push(toXY(e.lat,e.lon));
   }
-  for(const v of seen.values())if(v.n>=3&&v.major>=1){const p=toXY(v.lat,v.lon);if(!juncs.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<40))juncs.push({...p,sig:false,fork:v.n===3&&v.end===3})}
-  for(const p of sig){const near=juncs.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<40);if(near)near.sig=true;else juncs.push({...p,sig:true})}
+  for(const v of seen.values())if(v.n>=3&&v.mk.size>=2){const p=toXY(v.lat,v.lon);if(!juncs.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<40))juncs.push({...p,sig:false,fork:v.n===3&&v.end===3})}
+  for(const p of sig){const near=juncs.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<40);if(near)near.sig=true}
   st.ways=ways;
 }
 function onPos(p){
@@ -365,7 +366,22 @@ function onPos(p){
   update({...xy,h,lim:+$('gl').value},kmh);
 }
 function gpsNote(t){const m=$('gpsMsg');m.style.display='block';m.textContent=t}
+const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
+if(TG){try{TG.ready();TG.expand();TG.disableVerticalSwipes&&TG.disableVerticalSwipes()}catch(e){}}
+function startTgGps(){
+  const LM=TG.LocationManager;
+  LM.init(()=>{
+    if(!LM.isLocationAvailable){gpsNote('ទូរស័ព្ទនេះមិនអនុញ្ញាតឲ្យប្រើទីតាំងទេ។ សូមបើក Location Services សម្រាប់ Telegram។');stop();return}
+    const tick=()=>LM.getLocation(d=>{
+      if(!d){gpsNote('សូមអនុញ្ញាតឲ្យ bot ប្រើទីតាំង។ ចុច «ចាប់ផ្តើម» ម្តងទៀត ហើយជ្រើស Allow។');if(LM.isAccessRequested&&!LM.isAccessGranted){try{LM.openSettings()}catch(e){}}stop();return}
+      onPos({coords:{latitude:d.latitude,longitude:d.longitude,speed:d.speed,heading:d.course,accuracy:d.horizontal_accuracy},timestamp:Date.now()});
+    });
+    tick();st.tgTimer=setInterval(()=>{if(st.run)tick()},1000);
+  });
+  gpsNote('កំពុងរង់ចាំសញ្ញា GPS ពី Telegram…');return true;
+}
 function startGps(){
+  if(TG&&TG.LocationManager)return startTgGps();
   if(!('geolocation' in navigator)){gpsNote('ឧបករណ៍នេះគ្មាន GPS។');return false}
   try{
     st.watch=navigator.geolocation.watchPosition(onPos,e=>{gpsNote('GPS មិនដំណើរការនៅទីនេះទេ ('+e.message+')។ ទំព័រក្នុង Claude ត្រូវបានហាមមិនឲ្យប្រើទីតាំង។ សូមដាក់ឯកសារនេះលើ HTTPS (GitHub Pages) ឬធ្វើជា Telegram Mini App ទើបប្រើ GPS ពិតបាន។ សូមសាកល្បងរបៀប «បើកបរសាកល្បង» សិន។');stop()},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
@@ -374,7 +390,7 @@ function startGps(){
 }
 
 /* ---------- controls ---------- */
-function stop(){try{st.lock&&st.lock.release()}catch(e){}st.lock=null;st.run=false;cancelAnimationFrame(st.raf);lastT=0;if(st.watch!=null){navigator.geolocation.clearWatch(st.watch);st.watch=null}$('go').textContent='ចាប់ផ្តើម'}
+function stop(){try{st.lock&&st.lock.release()}catch(e){}st.lock=null;st.run=false;if(st.tgTimer){clearInterval(st.tgTimer);st.tgTimer=null}cancelAnimationFrame(st.raf);lastT=0;if(st.watch!=null){navigator.geolocation.clearWatch(st.watch);st.watch=null}$('go').textContent='ចាប់ផ្តើម'}
 $('go').addEventListener('click',()=>{
   if(st.run){stop();return}
   unlockAudio();
