@@ -95,7 +95,7 @@ select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);
   <div class="row" id="simRow"><label for="sl">ល្បឿនសាកល្បង <b id="slv">60</b> km/h</label><input id="sl" type="range" min="0" max="120" step="5" value="60"></div>
   <div class="row"><label for="dist">ព្រមានមុនចម្ងាយ</label><select id="dist"><option value="300">300 m</option><option value="500" selected>500 m</option><option value="800">800 m</option></select></div>
   <div class="row" id="gpsLimRow" style="display:none"><label for="gl">ល្បឿនកំណត់ (GPS)</label><select id="gl"><option>40</option><option selected>60</option><option>80</option><option>90</option><option>100</option></select></div>
-  <div class="row"><button class="go" id="go">ចាប់ផ្តើម</button><button id="snd" aria-pressed="true">សំឡេង: បើក</button></div>
+  <div class="row"><button class="go" id="go">ចាប់ផ្តើម</button><button id="snd" aria-pressed="true">សំឡេង: បើក</button><button id="tst">សាកសំឡេង</button></div>
   <p class="note" id="gpsMsg"></p>
   <p class="note">ល្បឿនណែនាំនៅផ្លូវកោង = √(2.8 m/s² × កាំ)។ ទំព័រនេះជាជំនួយប៉ុណ្ណោះ សូមមើលផ្លាកសញ្ញាផ្លូវជានិច្ច។</p>
 </div>
@@ -167,11 +167,26 @@ function setAlert(kind,icon,title,sub){
   const a=$('alert');a.className='alert '+kind;a.innerHTML='<div class="ic"></div><div><b></b><span></span></div>';
   a.querySelector('.ic').textContent=icon;a.querySelector('b').textContent=title;a.querySelector('span').textContent=sub;
 }
-let actx=null;
+/* Sound: WAV files played through <audio> (media playback is not muted by the iPhone silent switch) */
+function wav(f,n,vol){
+  const sr=22050,beepLen=0.18,gap=0.07,len=Math.floor(sr*(n*(beepLen+gap))),buf=new ArrayBuffer(44+len*2),v=new DataView(buf);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  ws(0,'RIFF');v.setUint32(4,36+len*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,len*2,true);
+  for(let i=0;i<len;i++){const t=i/sr,p=t%(beepLen+gap);let a=0;if(p<beepLen){const e=Math.min(1,p/0.01,(beepLen-p)/0.02);a=Math.sin(2*Math.PI*f*t)*e*vol}v.setInt16(44+i*2,a*32767,true)}
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+const SND={curve:wav(880,3,0.9),mid:wav(660,2,0.9),over:wav(990,2,0.9),test:wav(760,2,0.9),silent:wav(1,1,0)};
+const player=new Audio();player.preload='auto';
+function unlockAudio(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  try{player.src=SND.silent;player.play().catch(()=>{})}catch(e){}
+}
+function play(key){try{player.pause();player.src=SND[key];player.currentTime=0;player.play().catch(()=>{})}catch(e){}}
 function beep(f,n){
-  if(!st.sound||!actx)return;const now=performance.now();if(now-st.lastBeep<1500)return;st.lastBeep=now;
-  for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.connect(g);g.connect(actx.destination);
-    const t=actx.currentTime+i*0.22;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.3,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);o.start(t);o.stop(t+0.2)}
+  if(!st.sound)return;const now=performance.now();if(now-st.lastBeep<2500)return;st.lastBeep=now;
+  play(f===880?'curve':f===660?'mid':'over');
+  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
 }
 function update(car,kmh){
   kmh=Math.max(0,Math.round(kmh));
@@ -253,12 +268,13 @@ function startGps(){
 /* ---------- controls ---------- */
 function stop(){try{st.lock&&st.lock.release()}catch(e){}st.lock=null;st.run=false;cancelAnimationFrame(st.raf);lastT=0;if(st.watch!=null){navigator.geolocation.clearWatch(st.watch);st.watch=null}$('go').textContent='ចាប់ផ្តើម'}
 $('go').addEventListener('click',()=>{
-  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
   if(st.run){stop();return}
+  unlockAudio();
   st.run=true;$('go').textContent='ឈប់';
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>st.lock=l).catch(()=>{})}catch(e){}
   if(st.mode==='sim'){st.raf=requestAnimationFrame(loop)}else if(!startGps())stop();
 });
+$('tst').addEventListener('click',()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}play('test')});
 $('sl').addEventListener('input',e=>{st.v=+e.target.value;$('slv').textContent=st.v});
 $('snd').addEventListener('click',e=>{st.sound=!st.sound;e.target.setAttribute('aria-pressed',st.sound);e.target.textContent='សំឡេង: '+(st.sound?'បើក':'បិទ')});
 function setMode(m){
