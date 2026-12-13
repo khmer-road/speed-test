@@ -75,11 +75,13 @@ h1{font-size:22px;margin:0 0 4px;font-weight:700}
 .alert.bad{background:#4a1210;border-color:var(--red)}.alert.bad .ic{color:var(--red)}
 </style>
 <div id="navBar" hidden><svg id="nIc" viewBox="0 0 48 48"></svg><div class="ni"><b id="navIns">–</b><span id="navSum"></span></div><button id="navX" aria-label="បញ្ឈប់ការណែនាំផ្លូវ">✕</button></div>
-<div id="navStart" hidden><div class="si"><b id="nsT">–</b><span id="nsD"></span></div><div id="nsAlts"></div><div class="sb"><button id="nsGo">▶ ចាប់ផ្តើម</button><button id="nsX" aria-label="បោះបង់">✕</button></div></div>
+<div id="navStart" hidden><div class="si"><b id="nsT">–</b><span id="nsD"></span></div><div id="nsAlts"></div><button id="nsSave" type="button">☆ រក្សាទុកទីតាំងនេះ</button><div class="sb"><button id="nsGo">▶ ចាប់ផ្តើម</button><button id="nsX" aria-label="បោះបង់">✕</button></div></div>
 <div id="navPanel" hidden>
   <div class="np"><b>ទៅណា?</b><button id="navClose" aria-label="បិទ">✕</button></div>
   <form id="navForm"><input id="navQ" type="search" placeholder="ឧ. Aeon Mall Sen Sok, Kampot" autocomplete="off"><button>ស្វែងរក</button></form>
   <p class="note">វាយឈ្មោះ (ខ្មែរ ឬឡាតាំង) · បិទភ្ជាប់លេខទីតាំងពី Google Maps (ឧ. 11.55, 104.92) · ឬចុចឲ្យជាប់លើផែនទី។</p>
+  <div id="savedPl"></div>
+  <button id="saveHere" type="button">📍 រក្សាទុកទីតាំងខ្ញុំឥឡូវ (ឧ. ក្រុមហ៊ុន ផ្ទះ)</button>
   <div id="navRes"></div>
 </div>
 <div id="alert" class="alert" role="status" aria-live="assertive"><div class="ic">✓</div><div><b>ផ្លូវស្រួល</b><span>ចុច «ចាប់ផ្តើម» ដើម្បីសាកល្បង</span></div></div>
@@ -719,7 +721,7 @@ async function startRoute(lat,lon,label){
     const j=await (await fetch(u)).json();if(!j.routes||!j.routes.length)throw 0;
     NAV.alts=j.routes;useRoute(0);
     
-    if(NAV.started){$('navBar').hidden=false;document.body.classList.add('navon');measureNav();drawRoute(false);navTick(st.car)}else{setView('map');drawRoute(true);showAlts();$('nsD').textContent='ទៅ '+NAV.dest.label;$('navStart').hidden=false;document.body.classList.add('navpre')}
+    if(NAV.started){$('navBar').hidden=false;document.body.classList.add('navon');measureNav();drawRoute(false);navTick(st.car)}else{setView('map');drawRoute(true);showAlts();$('nsSave').textContent=getPl().some(p=>Math.abs(p.lat-NAV.dest.lat)<1e-4&&Math.abs(p.lon-NAV.dest.lon)<1e-4)?'✓ បានរក្សាទុក':'☆ រក្សាទុកទីតាំងនេះ';$('nsD').textContent='ទៅ '+NAV.dest.label;$('navStart').hidden=false;document.body.classList.add('navpre')}
   }catch(err){alertNote('រកផ្លូវមិនបាន។ សូមសាកម្តងទៀត។');NAV.route=null}
   NAV.busy=false;
 }
@@ -744,6 +746,17 @@ function navGo(){
   NAV.said={};navTick(st.car);
   const n=NAV.steps[1];if(n&&n.m){const k=navKeys(n.m);if(k.length&&!NAV.said[n.i])navSay(k)}
 }
+
+function getPl(){try{return JSON.parse(localStorage.getItem('places')||'[]')}catch(e){return[]}}
+function setPl(a){try{localStorage.setItem('places',JSON.stringify(a))}catch(e){}renderPl()}
+function addPl(lat,lon,def){const n=(prompt('ដាក់ឈ្មោះទីតាំងនេះ (ឧ. ក្រុមហ៊ុន ផ្ទះ)',def||'')||'').trim();if(!n)return false;const a=getPl().filter(p=>p.n!==n);a.unshift({n,lat:+lat.toFixed(6),lon:+lon.toFixed(6)});setPl(a.slice(0,20));return n}
+function renderPl(){const box=$('savedPl');box.innerHTML='';for(const p of getPl()){const r=document.createElement('div');r.className='pl';
+  const b=document.createElement('button');b.className='go';b.textContent='⭐ '+p.n;b.addEventListener('click',()=>startRoute(p.lat,p.lon,p.n));
+  const x=document.createElement('button');x.className='del';x.textContent='✕';x.setAttribute('aria-label','លុប '+p.n);x.addEventListener('click',()=>{if(confirm('លុប «'+p.n+'»?'))setPl(getPl().filter(q=>q.n!==p.n))});
+  r.append(b,x);box.append(r)}}
+renderPl();
+$('saveHere').addEventListener('click',()=>{if(!st.ll){alertNote('កំពុងរកទីតាំង GPS… សូមរង់ចាំបន្តិច។');return}const n=addPl(st.ll.lat,st.ll.lon,'');if(n)$('navRes').textContent='✓ បានរក្សាទុក «'+n+'»'});
+$('nsSave').addEventListener('click',()=>{if(!NAV.dest)return;const d=NAV.dest.label&&NAV.dest.label!=='ទីតាំងដែលបានបិទភ្ជាប់'&&NAV.dest.label!=='ចំណុចលើផែនទី'?NAV.dest.label:'';const n=addPl(NAV.dest.lat,NAV.dest.lon,d);if(n){NAV.dest.label=n;$('nsD').textContent='ទៅ '+n;$('nsSave').textContent='✓ បានរក្សាទុក'}});
 $('nsGo').addEventListener('click',navGo);
 $('nsX').addEventListener('click',stopNav);
 
@@ -945,6 +958,12 @@ body.navpre #navBar,body.navpre #alert{display:none}
 #limPick .lg button.on{box-shadow:0 0 0 4px #3ddc84}
 #limPick .lx{width:100%;margin-top:14px;min-height:46px;border:0;border-radius:14px;background:#2a3036;color:#fff;font-size:16px;font-family:inherit}
 @media (orientation:landscape){#limPick .lg{grid-template-columns:repeat(5,1fr)}#limPick .lp{width:min(92vw,620px)}#limPick .lg button{width:min(12vw,80px);font-size:24px;border-width:7px}}
+#savedPl{display:flex;flex-direction:column;gap:8px;margin:10px 0 0}
+#savedPl .pl{display:flex;gap:8px}
+#savedPl .go{flex:1;text-align:left;min-height:48px;padding:8px 14px;border:0;border-radius:12px;background:#2b2410;color:#ffd48a;font-size:17px;font-family:inherit}
+#savedPl .del{width:48px;border:0;border-radius:12px;background:#20262b;color:#aab4bd;font-size:16px}
+#saveHere{width:100%;margin-top:10px;min-height:46px;border:1px dashed #555;border-radius:12px;background:transparent;color:#cfd6dc;font-size:15px;font-family:inherit}
+#nsSave{margin-top:10px;width:100%;min-height:42px;border:0;border-radius:12px;background:#2b2410;color:#ffd48a;font-size:15px;font-family:inherit}
 </style>
 </body>
 </html>
