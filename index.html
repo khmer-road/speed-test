@@ -340,6 +340,11 @@ function ahead(car){
   }
   return best;
 }
+const saidAt=[];
+function sayOnce(kind,grp,x,y,bk,d){const now=Date.now();for(let i=saidAt.length-1;i>=0;i--)if(now-saidAt[i].t>300000)saidAt.splice(i,1);
+  const q=saidAt.find(q=>q.g===grp&&Math.hypot(q.x-x,q.y-y)<150);
+  if(!q){saidAt.push({g:grp,x,y,t:now,n:d<100?2:1})}else if(q.n===1&&d<100&&now-q.t>3000){q.n=2;q.t=now}else return;
+  lastSaid[kind]=-1e9;alertSound(kind,bk)}
 function juncAhead(car){
   const D=Math.min(300,+$('dist').value);let best=null;
   for(const j of juncs){
@@ -459,10 +464,10 @@ function update(car,kmh){
   const over=kmh>lim+2;
   arc.setAttribute('stroke',over?'#e8251a':(c&&kmh>c.adv?'#f5a524':'#3ccf8e'));
   const rp=repAhead(car),jn=juncAhead(car),H=[];
-  if(c&&kmh>c.adv)H.push({d:c.d,f:()=>{setAlert(c.R<80?'bad':'warn','⤳',(c.d<15?'កំពុងនៅលើផ្លូវកោង':'ផ្លូវកោងខាងមុខ '+Math.round(c.d)+' m'),'ល្បឿនណែនាំ '+c.adv+' km/h · កាំ ~'+Math.round(c.R)+' m');beep(c.R<80?880:660)}});
+  if(c&&kmh>c.adv)H.push({d:c.d,f:()=>{setAlert(c.R<80?'bad':'warn','⤳',(c.d<15?'កំពុងនៅលើផ្លូវកោង':'ផ្លូវកោងខាងមុខ '+Math.round(c.d)+' m'),'ល្បឿនណែនាំ '+c.adv+' km/h · កាំ ~'+Math.round(c.R)+' m');{const m=c.pts[c.pts.length>>1];sayOnce('curve','curve',m.x,m.y,c.R<80?'curve':'mid',c.d)}}});
   if(rp&&rp.c!=='police')H.push({d:rp.d,rep:1,f:()=>{const C=RC[rp.c];setAlert('warn',C.ic,C.n+' ខាងមុខ '+Math.round(rp.d)+' m','បន្ថយល្បឿន · រាយការណ៍ '+Math.max(1,Math.round((Date.now()-rp.t)/60000))+' នាទីមុន')}});
   else if(rp)H.push({d:rp.d,rep:1,f:()=>{setAlert('bad','👮','ចាប់ល្បឿន'+(rp.k?' '+rp.k+' km/h':'')+' ខាងមុខ '+Math.round(rp.d)+' m',(rp.k&&kmh>rp.k?'អ្នក '+kmh+' km/h · បន្ថយល្បឿន! · ':'')+'រាយការណ៍ '+Math.max(1,Math.round((Date.now()-rp.t)/60000))+' នាទីមុន');}});
-  if(jn)H.push({d:jn.d,f:()=>{setAlert('warn',jn.fork?'⑂':'✚',(jn.fork?'ផ្លូវបំបែកខាងមុខ ':'ផ្លូវប្រសព្វខាងមុខ ')+Math.round(jn.d)+' m',jn.fork?'ជ្រើសផ្លូវឲ្យបានមុន ហើយបន្ថយល្បឿន':(jn.sig?'មានភ្លើងស្តុប · ':'')+'បន្ថយល្បឿន ហើយមើលឆ្វេងស្តាំ');alertSound(jn.fork?'fork':'junction','mid')}});
+  if(jn)H.push({d:jn.d,f:()=>{setAlert('warn',jn.fork?'⑂':'✚',(jn.fork?'ផ្លូវបំបែកខាងមុខ ':'ផ្លូវប្រសព្វខាងមុខ ')+Math.round(jn.d)+' m',jn.fork?'ជ្រើសផ្លូវឲ្យបានមុន ហើយបន្ថយល្បឿន':(jn.sig?'មានភ្លើងស្តុប · ':'')+'បន្ថយល្បឿន ហើយមើលឆ្វេងស្តាំ');sayOnce(jn.fork?'fork':'junction','jn',jn.x,jn.y,'mid',jn.d)}});
   H.sort((a,b)=>a.d-b.d);
   if(rp){const st2=rp.d>300?1:2;if((repSaid[rp.t]||0)<st2){repSaid[rp.t]=st2;if(rp.c==='police'){lastSaid.report=-1e9;alertSound('report','over')}else{lastSaid[rp.c]=-1e9;alertSound(rp.c,'mid')}}}
   if(H.length&&(H[0].d<200||!over||H[0].rep))H[0].f();
