@@ -59,7 +59,7 @@ h1{font-size:22px;margin:0 0 4px;font-weight:700}
 .modes button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
 </style>
 <h1>ជំនួយការបើកបរ</h1>
-<p class="sub">ព្រមានជាសំឡេងខ្មែរ · ផ្លូវកោង ផ្លូវប្រសព្វ សាលារៀន និងការត្រួតពិនិត្យល្បឿន</p>
+<p class="sub">ព្រមានជាសំឡេងខ្មែរ · ផ្លូវកោង ផ្លូវប្រសព្វ សាលារៀន · ប្រាប់ផ្លូវ · រាយការណ៍ស្ថានភាពផ្លូវ</p>
 <div class="modes" id="modes">
   <button id="mSim" aria-pressed="true">បើកបរសាកល្បង</button>
   <button id="mGps" aria-pressed="false">GPS ពិត</button>
@@ -534,11 +534,16 @@ function loop(t){
 /* ---------- GPS mode (works when hosted on HTTPS / Telegram Mini App) ---------- */
 let origin=null,prev=null;
 const toXY=(lat,lon)=>({x:(lon-origin.lon)*111320*Math.cos(origin.lat*Math.PI/180),y:(lat-origin.lat)*110540});
+const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];let ovpI=0;
 async function fetchRoads(lat,lon){
   const q=`[out:json][timeout:20];way(around:1500,${lat},${lon})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified)(_link)?$"];out geom;nwr(around:1500,${lat},${lon})[amenity=school];out center;node(around:1500,${lat},${lon})[highway=traffic_signals];out;`;
-  const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
-  if(!r.ok)throw new Error('overpass '+r.status);
-  const j=await r.json();const ways=[];curves=[];zones=[];juncs=[];
+  let j=null,err=null;
+  for(let n=0;n<OVP.length&&!j;n++){const u=OVP[(ovpI+n)%OVP.length];
+    try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);
+      const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:ac.signal});clearTimeout(tm);
+      if(!r.ok)throw new Error('overpass '+r.status);const t=await r.json();if(!t||!Array.isArray(t.elements))throw new Error('bad');j=t;ovpI=(ovpI+n)%OVP.length}
+    catch(e){err=e}}
+  if(!j)throw err||new Error('overpass');const ways=[];curves=[];zones=[];juncs=[];
   const MAJOR=/^(motorway|trunk|primary|secondary)(_link)?$/,seen=new Map(),sig=[];
   for(const e of j.elements){
     if(e.type==='way'&&e.geometry&&!(e.tags&&e.tags.amenity)){const pts=e.geometry.map(g=>toXY(g.lat,g.lon));const wi=ways.length;ways.push(pts);if(!/^(residential|living_street|service)$/.test(e.tags&&e.tags.highway||''))curves.push(...findCurves(pts).map(c=>({...c,w:wi})));
@@ -916,6 +921,8 @@ body.navpre #navBar,body.navpre #alert{display:none}
 #repPick .cats button i{font-style:normal;font-size:28px;line-height:1}
 #repPick .cats[hidden],#repPick .g[hidden]{display:none}
 .rep-ic{width:32px;height:32px;border-radius:50%;background:#2b2140;border:2px solid #b78cff;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+#tst{display:none!important}
+#snd{flex:1 1 100%;width:100%}
 </style>
 </body>
 </html>
