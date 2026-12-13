@@ -545,13 +545,13 @@ const toXY=(lat,lon)=>({x:(lon-origin.lon)*111320*Math.cos(origin.lat*Math.PI/18
 const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];let ovpI=0;
 async function fetchRoads(lat,lon){
   const q=`[out:json][timeout:20];way(around:1500,${lat},${lon})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified)(_link)?$"];out geom;nwr(around:1500,${lat},${lon})[amenity=school];out center;node(around:1500,${lat},${lon})[highway=traffic_signals];out;`;
-  let j=null,err=null;
+  let j=null,err=null;const why=[];
   for(let n=0;n<OVP.length&&!j;n++){const u=OVP[(ovpI+n)%OVP.length];
-    try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);
+    try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),40000);
       const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:ac.signal});clearTimeout(tm);
       if(!r.ok)throw new Error('overpass '+r.status);const t=await r.json();if(!t||!Array.isArray(t.elements))throw new Error('bad');j=t;ovpI=(ovpI+n)%OVP.length}
-    catch(e){err=e}}
-  if(!j)throw err||new Error('overpass');const ways=[];curves=[];zones=[];juncs=[];
+    catch(e){err=e;why.push(u.split('/')[2].replace(/^(overpass[.-]|maps[.])/,'')+':'+(e.name==='AbortError'?'timeout':String(e.message||e).slice(0,30)))}}
+  if(!j){const E=new Error(why.join(' · '));throw E}const ways=[];curves=[];zones=[];juncs=[];
   const MAJOR=/^(motorway|trunk|primary|secondary)(_link)?$/,seen=new Map(),sig=[];
   for(const e of j.elements){
     if(e.type==='way'&&e.geometry&&!(e.tags&&e.tags.amenity)){const pts=e.geometry.map(g=>toXY(g.lat,g.lon));const wi=ways.length;ways.push(pts);if(!/^(residential|living_street|service)$/.test(e.tags&&e.tags.highway||''))curves.push(...findCurves(pts).map(c=>({...c,w:wi})));
@@ -562,7 +562,7 @@ async function fetchRoads(lat,lon){
   }
   for(const v of seen.values())if(v.n>=3&&v.mk.size>=2){const p=toXY(v.lat,v.lon);if(!juncs.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<40))juncs.push({...p,sig:false,fork:v.n===3&&v.end===3})}
   for(const p of sig){const near=juncs.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<40);if(near)near.sig=true}
-  st.ways=ways;drawHazards();
+  st.ways=ways;try{drawHazards()}catch(e){console.warn(e)}
 }
 function onPos(p){
   const {latitude:lat,longitude:lon,heading,accuracy}=p.coords;let speed=p.coords.speed;
@@ -575,7 +575,7 @@ function onPos(p){
   if(heading!=null&&!isNaN(heading)&&kmh>3)h=Math.PI/2-heading*Math.PI/180;
   if(prev){const dd=Math.hypot(xy.x-prev.x,xy.y-prev.y);if(dd>3&&dd<300)st.trip=(st.trip||0)+dd}
   prev={...xy,t:now,h};st.ll={lat,lon};if(st.pendNav){st.pendNav=false;setTimeout(openNav,50)}
-  if(!st.fetching&&Date.now()-(st.failT||0)>20000&&(!st.lastFetch||Math.hypot(xy.x-st.lastFetch.x,xy.y-st.lastFetch.y)>700)){st.lastFetch=xy;st.fetching=true;fetchRoads(lat,lon).then(()=>{st.fetching=false;$('gpsMsg').style.display='none'}).catch(()=>{st.fetching=false;st.failT=Date.now();st.lastFetch=null;gpsNote('ទាញទិន្នន័យផ្លូវពី OpenStreetMap មិនបាន។ ល្បឿននៅតែបង្ហាញ។ នឹងព្យាយាមម្តងទៀត។')})}
+  if(!st.fetching&&Date.now()-(st.failT||0)>20000&&(!st.lastFetch||Math.hypot(xy.x-st.lastFetch.x,xy.y-st.lastFetch.y)>700)){st.lastFetch=xy;st.fetching=true;fetchRoads(lat,lon).then(()=>{st.fetching=false;$('gpsMsg').style.display='none'}).catch(e=>{st.fetching=false;st.failT=Date.now();st.lastFetch=null;gpsNote('ទាញទិន្នន័យផ្លូវពី OpenStreetMap មិនបាន។ ល្បឿននៅតែបង្ហាញ។ នឹងព្យាយាមម្តងទៀត។ ('+String(e&&e.message||e).slice(0,160)+')')})}
   update({...xy,h,lim:+$('gl').value},kmh);
 }
 function gpsNote(t){const m=$('gpsMsg');m.style.display='block';m.textContent=t}
