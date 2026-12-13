@@ -356,6 +356,10 @@ function juncAhead(car){
   }
   return best;
 }
+let schS=null;
+function schoolSay(z,bk,kmh){const now=Date.now();
+  if(!schS||now-schS.last>60000){schS={n:1,t:now,last:now};lastSaid.school=-1e9;alertSound('school',bk);return}
+  schS.last=now;if(schS.n===1&&now-schS.t>20000&&kmh>5){schS.n=2;schS.t=now;lastSaid.school=-1e9;alertSound('school',bk)}}
 function inZone(car){return zones.find(z=>Math.hypot(z.x-car.x,z.y-car.y)<z.r+40)}
 function setAlert(kind,icon,title,sub){
   const a=$('alert');a.className='alert '+kind;a.innerHTML='<div class="ic"></div><div><b></b><span></span></div>';
@@ -473,8 +477,8 @@ function update(car,kmh){
   H.sort((a,b)=>a.d-b.d);
   if(rp){const st2=rp.d>300?1:2;if((repSaid[rp.t]||0)<st2){repSaid[rp.t]=st2;if(rp.c==='police'){lastSaid.report=-1e9;alertSound('report','over')}else{lastSaid[rp.c]=-1e9;alertSound(rp.c,'mid')}}}
   if(H.length&&(H[0].d<200||!over||H[0].rep))H[0].f();
-  else if(over){setAlert('bad','!','លើសល្បឿនកំណត់','កំណត់ '+lim+' km/h · អ្នក '+kmh+' km/h'+(z?' · តំបន់សាលារៀន':''));if(z)alertSound('school','over');else beep(990)}
-  else if(z){setAlert('warn','⚑','តំបន់សាលារៀន','បន្ថយល្បឿនមកក្រោម 30 km/h');alertSound('school','mid')}
+  else if(over){setAlert('bad','!','លើសល្បឿនកំណត់','កំណត់ '+lim+' km/h · អ្នក '+kmh+' km/h'+(z?' · តំបន់សាលារៀន':''));if(z)schoolSay(z,'over',kmh);else beep(990)}
+  else if(z){setAlert('warn','⚑','តំបន់សាលារៀន','បន្ថយល្បឿនមកក្រោម 30 km/h');schoolSay(z,'mid',kmh)}
   else if(c){setAlert('','⤳',(c.d<15?'កំពុងនៅលើផ្លូវកោង':'ផ្លូវកោងខាងមុខ '+Math.round(c.d)+' m'),'ល្បឿនណែនាំ '+c.adv+' km/h · អ្នកកំពុងបើកល្អ')}
   else setAlert('','✓','ផ្លូវស្រួល','ល្បឿនកំណត់ '+lim+' km/h');
   st.lastKmh=kmh;if(NAV.route)navTick(car);
@@ -565,7 +569,7 @@ async function fetchRoads(lat,lon){
   st.ways=ways;try{drawHazards()}catch(e){console.warn(e)}
 }
 function onPos(p){
-  const {latitude:lat,longitude:lon,heading,accuracy}=p.coords;let speed=p.coords.speed;
+  const {latitude:lat,longitude:lon,heading,accuracy}=p.coords;st.acc=accuracy;let speed=p.coords.speed;
   if(speed!=null&&speed<0)speed=null;
   if(accuracy&&accuracy>60){gpsNote('សញ្ញា GPS ខ្សោយ (±'+Math.round(accuracy)+' m)។ កំពុងរង់ចាំ…');return}
   if(!origin)origin={lat,lon};
@@ -718,7 +722,7 @@ async function startRoute(lat,lon,label){
   $('navPanel').hidden=true;if(!st.ll)return;NAV.dest={lat,lon,label:label||'គោលដៅ'};NAV.busy=true;alertNote('កំពុងរកផ្លូវ…');
   try{
     const u=`https://router.project-osrm.org/route/v1/driving/${st.ll.lon},${st.ll.lat};${lon},${lat}?overview=full&geometries=geojson&steps=true`+(NAV.started?'':'&alternatives=3');
-    const j=await (await fetch(u)).json();if(!j.routes||!j.routes.length)throw 0;
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);const j=await (await fetch(u,{signal:ac.signal})).json();clearTimeout(tm);if(!j.routes||!j.routes.length)throw 0;
     NAV.alts=j.routes;useRoute(0);
     
     if(NAV.started){$('navBar').hidden=false;document.body.classList.add('navon');measureNav();drawRoute(false);navTick(st.car)}else{setView('map');drawRoute(true);showAlts();$('nsSave').textContent=getPl().some(p=>Math.abs(p.lat-NAV.dest.lat)<1e-4&&Math.abs(p.lon-NAV.dest.lon)<1e-4)?'✓ បានរក្សាទុក':'☆ រក្សាទុកទីតាំងនេះ';$('nsD').textContent='ទៅ '+NAV.dest.label;$('navStart').hidden=false;document.body.classList.add('navpre')}
@@ -796,8 +800,11 @@ function navTick(car){
   if(next)showTurn(next.m,fmtD(nd),next.ins);else showTurn({type:'continue',modifier:'straight'},fmtD(rem),'បន្តត្រង់');
   $('navSum').textContent='នៅសល់ '+fmtD(rem)+' · ប្រហែល '+fmtT(NAV.dist>0&&NAV.dur>0?rem*NAV.dur/NAV.dist:rem/16.7)+' · '+NAV.dest.label;
   measureNav();
-  NAV.off=bd>70?NAV.off+1:0;
-  if(NAV.off>=4&&!NAV.busy&&st.mode==='gps'){NAV.off=0;navSay(['reroute']);startRoute(NAV.dest.lat,NAV.dest.lon,NAV.dest.label)}
+  // off-route: far from the line, or clearly driving away from its direction
+  const sa=P[bi-1],sb=P[bi],segH=Math.atan2(sb.y-sa.y,sb.x-sa.x);let dh=Math.abs(((car.h-segH)+3*Math.PI)%(2*Math.PI)-Math.PI);
+  const acc=Math.min(40,st.acc||15),wrongDir=(st.lastKmh||0)>8&&dh>Math.PI*0.42&&bd>20;
+  NAV.off=(bd>Math.max(35,acc+15)||wrongDir)?NAV.off+1:0;
+  if(NAV.off>=2&&!NAV.busy&&st.mode==='gps'&&Date.now()-(NAV.rrT||0)>8000){NAV.off=0;NAV.rrT=Date.now();navSay(['reroute']);startRoute(NAV.dest.lat,NAV.dest.lon,NAV.dest.label)}
 }
 function measure(){const r=document.documentElement.style,fl=getComputedStyle($('repBar')).getPropertyValue('--fl').trim()==='1';r.setProperty('--tabh',$('tabs').offsetHeight+'px');r.setProperty('--rbh',(fl?0:$('repBar').offsetHeight)+'px')}
 function refreshMap(){measure();setTimeout(()=>{if(LM)LM.invalidateSize();fit();if(st.car)draw(st.car)},80)}
