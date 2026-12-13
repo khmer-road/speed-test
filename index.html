@@ -48,6 +48,7 @@ body.full.v-speed .wrap{padding-top:8px}
   <button data-v="set" aria-pressed="true" aria-label="ការកំណត់">⚙<span class="tl"> កំណត់</span></button>
   <button id="fs" aria-label="ពេញអេក្រង់" title="ពេញអេក្រង់">⛶</button>
 </nav>
+<div id="limPick" hidden><div class="lp"><p>ជ្រើសល្បឿនកំណត់</p><div class="lg"><button data-l="30">30</button><button data-l="40">40</button><button data-l="50">50</button><button data-l="60">60</button><button data-l="70">70</button><button data-l="80">80</button><button data-l="90">90</button><button data-l="100">100</button><button data-l="120">120</button></div><button class="lx" id="limX">បោះបង់</button></div></div>
 <div id="startBig" hidden><button id="sbGo"><span class="i">▶</span><b>ចាប់ផ្តើម</b><small>ជំនួយការបើកបរ</small></button><p id="sbTip" hidden></p></div>
 <button id="fsExit" aria-label="ចេញពីពេញអេក្រង់">✕</button>
 <div class="wrap">
@@ -210,7 +211,7 @@ select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);
 <div class="ctl">
   <div class="row" id="simRow"><label for="sl">ល្បឿនសាកល្បង <b id="slv">60</b> km/h</label><input id="sl" type="range" min="0" max="120" step="5" value="60"></div>
   <div class="row"><label for="dist">ព្រមានមុនចម្ងាយ</label><select id="dist"><option value="300">300 m</option><option value="500" selected>500 m</option><option value="800">800 m</option></select></div>
-  <div class="row" id="gpsLimRow" style="display:none"><label for="gl">ល្បឿនកំណត់ (GPS)</label><select id="gl"><option>40</option><option selected>60</option><option>80</option><option>90</option><option>100</option></select></div>
+  <div class="row" id="gpsLimRow" style="display:none"><label for="gl">ល្បឿនកំណត់ (GPS)</label><select id="gl"><option>30</option><option>40</option><option>50</option><option selected>60</option><option>70</option><option>80</option><option>90</option><option>100</option><option>120</option></select></div>
   <div class="row"><button class="go" id="go">ចាប់ផ្តើម</button><button id="snd" aria-pressed="true">សំឡេង: បើក</button><button id="tst">សាកសំឡេង</button></div>
   <p class="note" id="gpsMsg"></p>
   <details class="adv"><summary>ការកំណត់សំឡេង (ស្តាប់ ឬថតសំឡេងថ្មី)</summary>
@@ -811,6 +812,12 @@ if(!TEST)$('modes').style.display='none';
 fit();setMode(TEST?'sim':'gps');
 try{const v=localStorage.getItem('view');if(v==='speed'||v==='map')setView(v);else measure()}catch(e){measure()}
 // auto-start GPS on open; sound + screen-lock need a first tap
+
+try{const g=localStorage.getItem('lim');if(g&&[...$('gl').options].some(o=>o.value===g))$('gl').value=g}catch(e){}
+const openLim=e=>{e.stopPropagation();e.preventDefault();for(const b of document.querySelectorAll('#limPick [data-l]'))b.classList.toggle('on',b.dataset.l===$('gl').value);$('limPick').hidden=false};
+for(const el of [$('lim'),$('mLim')])el&&el.addEventListener('click',openLim);
+$('limPick').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b){$('gl').value=b.dataset.l;try{localStorage.setItem('lim',b.dataset.l)}catch(x){}$('lim').textContent=b.dataset.l;$('mLim').textContent=b.dataset.l;$('gl').dispatchEvent(new Event('change'))}if(b||e.target===$('limPick')||e.target.id==='limX')$('limPick').hidden=true});
+$('gl').addEventListener('change',()=>{try{localStorage.setItem('lim',$('gl').value)}catch(x){}});
 const sb=$('startBig');if(!TEST)sb.hidden=false;if(INAPP){$('sbTip').hidden=false;$('sbTip').textContent=INAPP_TIP}
 $('sbGo').addEventListener('click',()=>{sb.hidden=true;if(!st.run)$('go').click();if(document.body.classList.contains('v-set'))setView('speed')});
 new MutationObserver(()=>{if(st.run)sb.hidden=true}).observe($('go'),{childList:true,subtree:true});
@@ -923,6 +930,16 @@ body.navpre #navBar,body.navpre #alert{display:none}
 .rep-ic{width:32px;height:32px;border-radius:50%;background:#2b2140;border:2px solid #b78cff;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 #tst{display:none!important}
 #snd{flex:1 1 100%;width:100%}
+#lim,#mLim{cursor:pointer}
+#limPick{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center}
+#limPick[hidden]{display:none}
+#limPick .lp{background:#15191d;border-radius:22px;padding:18px;width:min(92vw,420px);box-sizing:border-box}
+#limPick p{margin:0 0 14px;text-align:center;font-size:18px;color:#fff}
+#limPick .lg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;justify-items:center}
+#limPick .lg button{width:min(24vw,96px);aspect-ratio:1;border-radius:50%;background:#fff;color:#111;border:8px solid #e8251a;font:800 28px 'Inter Tight',sans-serif;padding:0}
+#limPick .lg button.on{box-shadow:0 0 0 4px #3ddc84}
+#limPick .lx{width:100%;margin-top:14px;min-height:46px;border:0;border-radius:14px;background:#2a3036;color:#fff;font-size:16px;font-family:inherit}
+@media (orientation:landscape){#limPick .lg{grid-template-columns:repeat(5,1fr)}#limPick .lp{width:min(92vw,620px)}#limPick .lg button{width:min(12vw,80px);font-size:24px;border-width:7px}}
 </style>
 </body>
 </html>
