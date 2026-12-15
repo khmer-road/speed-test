@@ -188,7 +188,7 @@ button,select{touch-action:manipulation}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
 </style>
 <div class="map">
-  <div id="lmap" aria-label="ផែនទី"></div><button id="recenter">⌖ តាមឡាន</button>
+  <div id="lmap" aria-label="ផែនទី"></div><div class="navattr">© OpenStreetMap</div><button id="recenter">⌖ តាមឡាន</button>
   <button id="navBtn">🧭 ទៅណា?</button>
   <div id="mOv"><div id="mSpd"><span id="mSpdN">0</span><small>km/h</small></div><div id="mLim" class="limit">60</div></div>
   <canvas id="cv" aria-label="ផែនទីផ្លូវ"></canvas>
@@ -225,6 +225,7 @@ select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);
   </div>
   <p class="note">ល្បឿនណែនាំនៅផ្លូវកោង = √(2.8 m/s² × កាំ)។ ទំព័រនេះជាជំនួយប៉ុណ្ណោះ សូមមើលផ្លាកសញ្ញាផ្លូវជានិច្ច។</p>
   </details>
+  <p class="credit">សំឡេង AI ខ្មែរ៖ <a href="https://speechgen.io" target="_blank" rel="noopener">SpeechGen.io</a> · ផែនទី និងទិន្នន័យផ្លូវ៖ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ប្រាប់ផ្លូវ៖ OSRM</p>
 </div>
 
 </div>
@@ -501,11 +502,28 @@ function initMap(){
   LM.on('contextmenu',e=>{if(st.mode==='gps'&&st.ll)startRoute(e.latlng.lat,e.latlng.lng,'ចំណុចលើផែនទី')});
   $('recenter').addEventListener('click',()=>{follow=true;$('recenter').style.display='none';if(st.car)moveCar(st.car)});
 }
+/* heading-up navigation view (like Google Maps): map turns with the car, car sits low on screen, zoom follows speed */
+let rotOn=false,rotDeg=0;
+function setRot(on){const m=$('lmap');if(!m||!LM)return;const box=m.parentElement;
+  if(on){const w=box.clientWidth,h=box.clientHeight,D=Math.ceil(Math.hypot(w,h)*1.08);
+    m.style.setProperty('width',D+'px','important');m.style.setProperty('height',D+'px','important');
+    m.style.setProperty('position','absolute','important');m.style.left=(w/2-D/2)+'px';m.style.top=(h*0.70-D/2)+'px';
+    document.documentElement.classList.add('navrot')}
+  else{for(const k of ['width','height','position','left','top','transform'])m.style.removeProperty(k);document.documentElement.classList.remove('navrot')}
+  rotOn=on;LM.invalidateSize(false)}
 function moveCar(car){
   if(!origin)return;const ll=toLL(car);
   if(!LM.hasLayer(carMk))carMk.addTo(LM);
   carMk.setLatLng(ll);const el=carMk.getElement();
-  if(el)el.firstChild.style.transform='rotate('+(90-car.h*180/Math.PI)+'deg)';
+  const hdg=90-car.h*180/Math.PI;
+  if(el)el.firstChild.style.transform='rotate('+hdg+'deg)';
+  const nav=follow&&NAV.started&&document.body.classList.contains('v-map');
+  if(nav){if(!rotOn)setRot(true);
+    if((st.lastKmh||0)>4){let d=((hdg-rotDeg)%360+540)%360-180;rotDeg+=d}
+    $('lmap').style.transform='rotate('+(-rotDeg)+'deg)';
+    const k=st.lastKmh||0,z=k<35?17:k<70?16:15;
+    if(LM.getZoom()!==z)LM.setView(ll,z,{animate:true});else LM.panTo(ll,{animate:true,duration:.9,easeLinearity:1});return}
+  if(rotOn)setRot(false);
   if(follow){if(NAV.started&&LM.getZoom()<16)LM.setView(ll,17);else LM.panTo(ll,{animate:true,duration:.6})}
 }
 function drawHazards(){
@@ -807,7 +825,7 @@ function navTick(car){
   if(NAV.off>=2&&!NAV.busy&&st.mode==='gps'&&Date.now()-(NAV.rrT||0)>8000){NAV.off=0;NAV.rrT=Date.now();navSay(['reroute']);startRoute(NAV.dest.lat,NAV.dest.lon,NAV.dest.label)}
 }
 function measure(){const r=document.documentElement.style,fl=getComputedStyle($('repBar')).getPropertyValue('--fl').trim()==='1';r.setProperty('--tabh',$('tabs').offsetHeight+'px');r.setProperty('--rbh',(fl?0:$('repBar').offsetHeight)+'px')}
-function refreshMap(){measure();setTimeout(()=>{if(LM)LM.invalidateSize();fit();if(st.car)draw(st.car)},80)}
+function refreshMap(){measure();setTimeout(()=>{if(rotOn)setRot(true);if(LM)LM.invalidateSize();fit();if(st.car)draw(st.car)},80)}
 function setView(v){
   const full=document.body.classList.contains('full');document.body.className='v-'+v+(full&&v!=='set'?' full':'');
   for(const b of document.querySelectorAll('#tabs [data-v]'))b.setAttribute('aria-pressed',String(b.dataset.v===v));
@@ -972,6 +990,11 @@ body.navpre #navBar,body.navpre #alert{display:none}
 #saveHere{width:100%;margin-top:10px;min-height:46px;border:1px dashed #555;border-radius:12px;background:transparent;color:#cfd6dc;font-size:15px;font-family:inherit}
 #nsSave{margin-top:10px;width:100%;min-height:42px;border:0;border-radius:12px;background:#2b2410;color:#ffd48a;font-size:15px;font-family:inherit}
 details.adv{display:none!important}
+.credit{margin:14px 0 0;font-size:13px;line-height:1.6;color:#7d8a96;text-align:center}.credit a{color:#9fb3c2}
+.navrot #lmap{transition:transform .9s linear;will-change:transform;transform-origin:50% 50%}
+.navrot #lmap .leaflet-control-attribution{display:none}
+.navattr{display:none;position:absolute;right:6px;bottom:4px;z-index:450;font-size:10px;color:#aab4bd;background:rgba(0,0,0,.45);padding:1px 6px;border-radius:4px;pointer-events:none}
+.navrot .navattr{display:block}
 </style>
 </body>
 </html>
