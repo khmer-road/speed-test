@@ -225,7 +225,7 @@ select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);
   </div>
   <p class="note">ល្បឿនណែនាំនៅផ្លូវកោង = √(2.8 m/s² × កាំ)។ ទំព័រនេះជាជំនួយប៉ុណ្ណោះ សូមមើលផ្លាកសញ្ញាផ្លូវជានិច្ច។</p>
   </details>
-  <p class="credit">សំឡេង AI ខ្មែរ៖ <a href="https://speechgen.io" target="_blank" rel="noopener">SpeechGen.io</a> · ផែនទី និងទិន្នន័យផ្លូវ៖ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ប្រាប់ផ្លូវ៖ OSRM</p>
+  <p class="credit">សំឡេង AI ខ្មែរ៖ <a href="https://speechgen.io" target="_blank" rel="noopener">SpeechGen.io</a> · ផែនទី និងទិន្នន័យផ្លូវ៖ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ប្រាប់ផ្លូវ៖ OSRM<br>កំណែ 2026.12.15-b</p>
 </div>
 
 </div>
@@ -517,7 +517,7 @@ function moveCar(car){
   carMk.setLatLng(ll);const el=carMk.getElement();
   const hdg=90-car.h*180/Math.PI;
   if(el)el.firstChild.style.transform='rotate('+hdg+'deg)';
-  const nav=follow&&NAV.started&&document.body.classList.contains('v-map');
+  const mp=$('lmap'),nav=follow&&NAV.started&&mp&&mp.offsetParent!==null&&mp.clientWidth>0;
   if(nav){if(!rotOn)setRot(true);
     if((st.lastKmh||0)>4){let d=((hdg-rotDeg)%360+540)%360-180;rotDeg+=d}
     $('lmap').style.transform='rotate('+(-rotDeg)+'deg)';
