@@ -225,7 +225,7 @@ select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);
   </div>
   <p class="note">ល្បឿនណែនាំនៅផ្លូវកោង = √(2.8 m/s² × កាំ)។ ទំព័រនេះជាជំនួយប៉ុណ្ណោះ សូមមើលផ្លាកសញ្ញាផ្លូវជានិច្ច។</p>
   </details>
-  <p class="credit">សំឡេង AI ខ្មែរ៖ <a href="https://speechgen.io" target="_blank" rel="noopener">SpeechGen.io</a> · ផែនទី និងទិន្នន័យផ្លូវ៖ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ប្រាប់ផ្លូវ៖ OSRM<br>កំណែ 2026.12.15-j</p>
+  <p class="credit">សំឡេង AI ខ្មែរ៖ <a href="https://speechgen.io" target="_blank" rel="noopener">SpeechGen.io</a> · ផែនទី និងទិន្នន័យផ្លូវ៖ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ប្រាប់ផ្លូវ៖ OSRM<br>កំណែ 2026.12.16-a</p>
 </div>
 
 </div>
@@ -781,13 +781,33 @@ async function startRoute(lat,lon,label,keepVia){
     const pts=[st.ll,...NAV.via,{lat,lon}].map(p=>(+p.lon).toFixed(6)+','+(+p.lat).toFixed(6)).join(';');
     const u=`https://router.project-osrm.org/route/v1/driving/${pts}?overview=full&geometries=geojson&steps=true`+(NAV.started||NAV.via.length?'':'&alternatives=3');
     const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);const j=await (await fetch(u,{signal:ac.signal})).json();clearTimeout(tm);if(!j.routes||!j.routes.length)throw 0;
-    NAV.alts=j.routes;useRoute(0);
+    NAV.alts=j.routes;useRoute(0);const myReq=NAV.req=(NAV.req||0)+1;
     
-    if(NAV.started){$('navBar').hidden=false;document.body.classList.add('navon');measureNav();drawRoute(false);navTick(st.car)}else{setView('map');drawRoute(true);showAlts();$('nsSave').textContent=getPl().some(p=>Math.abs(p.lat-NAV.dest.lat)<1e-4&&Math.abs(p.lon-NAV.dest.lon)<1e-4)?'✓ បានរក្សាទុក':'☆ រក្សាទុកទីតាំងនេះ';$('nsD').textContent='ទៅ '+NAV.dest.label;$('navStart').hidden=false;document.body.classList.add('navpre')}
+    if(NAV.started){$('navBar').hidden=false;document.body.classList.add('navon');measureNav();drawRoute(false);navTick(st.car)}else{setView('map');drawRoute(true);showAlts();if(!NAV.via.length&&NAV.alts.length<3)suggestAlts(lat,lon,myReq);$('nsSave').textContent=getPl().some(p=>Math.abs(p.lat-NAV.dest.lat)<1e-4&&Math.abs(p.lon-NAV.dest.lon)<1e-4)?'✓ បានរក្សាទុក':'☆ រក្សាទុកទីតាំងនេះ';$('nsD').textContent='ទៅ '+NAV.dest.label;$('navStart').hidden=false;document.body.classList.add('navpre')}
   }catch(err){alertNote('រកផ្លូវមិនបាន។ សូមសាកម្តងទៀត។');NAV.route=null}
   NAV.busy=false;
 }
 
+
+/* make our own route suggestions when the server gives fewer than 3: detour left / right of the direct route */
+async function suggestAlts(lat,lon,req){
+  try{
+    const R0=NAV.alts[0],C=R0.geometry.coordinates,mid=C[C.length>>1];
+    const a=toXY(st.ll.lat,st.ll.lon),b=toXY(lat,lon),m=toXY(mid[1],mid[0]);
+    const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,off=Math.max(350,Math.min(6000,L*0.25));
+    const cands=[1,-1].map(sg=>toLL({x:m.x-dy/L*off*sg,y:m.y+dx/L*off*sg}));
+    const get=async v=>{const pts=[st.ll,{lat:v[0],lon:v[1]},{lat,lon}].map(p=>(+p.lon).toFixed(6)+','+(+p.lat).toFixed(6)).join(';');
+      const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);
+      const j=await (await fetch(`https://router.project-osrm.org/route/v1/driving/${pts}?overview=full&geometries=geojson&steps=true`,{signal:ac.signal})).json();clearTimeout(tm);return j.routes&&j.routes[0]};
+    const got=(await Promise.all(cands.map(v=>get(v).catch(()=>null)))).filter(Boolean);
+    if(req!==NAV.req||NAV.started)return;
+    const xy=R=>R.geometry.coordinates.map(([x,y])=>toXY(y,x));
+    const same=(A,B)=>{const pa=xy(A),pb=xy(B);let n=0,c=0;for(let i=0;i<pa.length;i+=Math.max(1,pa.length/60|0)){c++;let d=1e9;for(let k=0;k<pb.length;k+=1){const e=Math.hypot(pa[i].x-pb[k].x,pa[i].y-pb[k].y);if(e<d)d=e;if(d<40)break}if(d<40)n++}return c&&n/c>0.8};
+    const best=NAV.alts[0].duration;let added=0;
+    for(const R of got){if(NAV.alts.length>=3)break;if(R.duration>best*1.6+120)continue;if(NAV.alts.some(A=>same(R,A)&&same(A,R)))continue;NAV.alts.push(R);added++}
+    if(added){drawRoute(false);showAlts()}
+  }catch(e){}
+}
 function useRoute(k){const R=NAV.alts[k];NAV.sel=k;NAV.dist=R.distance||0;NAV.dur=R.duration||0;NAV.route=R.geometry.coordinates.map(([x,y])=>({lat:y,lon:x}));
   const LG=R.legs,all=[];LG.forEach((lg,li)=>lg.steps.forEach(s=>{const t=s.maneuver.type;if(t==='depart'&&li>0)return;if(t==='arrive'&&li<LG.length-1)return;all.push(s)}));
   NAV.steps=all.map((s,i)=>({i,m:s.maneuver,ins:insKm(s),lat:s.maneuver.location[1],lon:s.maneuver.location[0]}));NAV.off=0;NAV.said={};NAV.arrived=0}
