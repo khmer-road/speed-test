@@ -188,7 +188,7 @@ button,select{touch-action:manipulation}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
 </style>
 <div class="map">
-  <div id="lmap" aria-label="ផែនទី"></div><div class="navattr">© OpenStreetMap</div><button id="recenter">⌖ តាមឡាន</button>
+  <div id="lmap" aria-label="ផែនទី"></div><div class="navattr">© OpenStreetMap</div><button id="recenter" aria-label="តាមទីតាំង"><svg viewBox="0 0 24 24"><path class="bm" d="M12 1 L17 9 L7 9 Z"/><path class="ar" d="M12 6 L18.5 21 L12 17.5 L5.5 21 Z"/></svg></button>
   <button id="navBtn">🧭 ទៅណា?</button>
   <div id="mOv"><div id="mSpd"><span id="mSpdN">0</span><small>km/h</small></div><div id="mLim" class="limit">60</div></div>
   <canvas id="cv" aria-label="ផែនទីផ្លូវ"></canvas>
@@ -225,7 +225,7 @@ select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);
   </div>
   <p class="note">ល្បឿនណែនាំនៅផ្លូវកោង = √(2.8 m/s² × កាំ)។ ទំព័រនេះជាជំនួយប៉ុណ្ណោះ សូមមើលផ្លាកសញ្ញាផ្លូវជានិច្ច។</p>
   </details>
-  <p class="credit">សំឡេង AI ខ្មែរ៖ <a href="https://speechgen.io" target="_blank" rel="noopener">SpeechGen.io</a> · ផែនទី និងទិន្នន័យផ្លូវ៖ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ប្រាប់ផ្លូវ៖ OSRM<br>កំណែ 2026.12.15-b</p>
+  <p class="credit">សំឡេង AI ខ្មែរ៖ <a href="https://speechgen.io" target="_blank" rel="noopener">SpeechGen.io</a> · ផែនទី និងទិន្នន័យផ្លូវ៖ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ប្រាប់ផ្លូវ៖ OSRM<br>កំណែ 2026.12.15-g</p>
 </div>
 
 </div>
@@ -489,7 +489,15 @@ function update(car,kmh){
 /* ---------- map ---------- */
 const cv=$('cv');let ctx=cv.getContext('2d');
 /* ---------- real map for GPS mode (Leaflet + CARTO dark tiles) ---------- */
-let LM=null,carMk=null,hzLayer=null,follow=true,followTimer=null;
+let LM=null,carMk=null,hzLayer=null,follow=true,followTimer=null,trk='follow';
+function setTrk(m){trk=m;follow=m!=='free';const b=$('recenter');if(b){b.dataset.m=m;b.style.display=''}
+  if(m==='heading')askCompass();if(m!=='free'&&st.car&&typeof moveCar==='function')moveCar(st.car)}
+let compassOK=false;
+function onCompass(e){let h=null;if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;else if(e.absolute&&typeof e.alpha==='number')h=360-e.alpha;
+  if(h==null)return;h=(h+((screen.orientation&&screen.orientation.angle)||window.orientation||0)+360)%360;st.compass=h;st.compassT=Date.now();
+  if(typeof steerTo==='function'&&(st.lastKmh||0)<=4)steerTo(h)}
+function askCompass(){if(compassOK)return;const go=()=>{compassOK=true;addEventListener('deviceorientationabsolute',onCompass);addEventListener('deviceorientation',onCompass)};
+  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')go()}).catch(()=>{});else go()}catch(e){}}
 const toLL=p=>[origin.lat+p.y/110540,origin.lon+p.x/(111320*Math.cos(origin.lat*Math.PI/180))];
 function initMap(){
   if(LM||!window.L)return;
@@ -497,13 +505,13 @@ function initMap(){
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,
     attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',className:'dark-tiles'}).addTo(LM);
   hzLayer=L.layerGroup().addTo(LM);
-  carMk=L.marker([11.5564,104.9282],{icon:L.divIcon({className:'',html:'<div class="car-ic"><div></div></div>',iconSize:[34,34],iconAnchor:[17,17]}),interactive:false,zIndexOffset:1000});
-  LM.on('dragstart',()=>{follow=false;$('recenter').style.display='block'});
+  carMk=L.marker([11.5564,104.9282],{icon:L.divIcon({className:'',html:'<div class="car-ic"><i class="beam"></i><svg viewBox="0 0 40 64"><rect class="b" x="6" y="3" width="28" height="58" rx="11"/><path class="w" d="M10 21 Q20 15 30 21 L28 29 Q20 26 12 29 Z"/><rect class="r" x="11" y="30" width="18" height="15" rx="4"/><path class="w" d="M12 47 Q20 49 28 47 L29 53 Q20 56 11 53 Z"/><rect class="l" x="9" y="5" width="6" height="4" rx="2"/><rect class="l" x="25" y="5" width="6" height="4" rx="2"/><rect class="t" x="9" y="56" width="6" height="3" rx="1.5"/><rect class="t" x="25" y="56" width="6" height="3" rx="1.5"/></svg></div>',iconSize:[48,64],iconAnchor:[24,32]}),interactive:false,zIndexOffset:1000});
+  LM.on('dragstart',()=>setTrk('free'));
   LM.on('contextmenu',e=>{if(st.mode==='gps'&&st.ll)startRoute(e.latlng.lat,e.latlng.lng,'ចំណុចលើផែនទី')});
-  $('recenter').addEventListener('click',()=>{follow=true;$('recenter').style.display='none';if(st.car)moveCar(st.car)});
+  $('recenter').addEventListener('click',()=>{setTrk(trk==='free'?(NAV.started?'heading':'follow'):trk==='follow'?'heading':'follow')});
 }
 /* heading-up navigation view (like Google Maps): map turns with the car, car sits low on screen, zoom follows speed */
-let rotOn=false,rotDeg=0;
+let rotOn=false;
 function setRot(on){const m=$('lmap');if(!m||!LM)return;const box=m.parentElement;
   if(on){const w=box.clientWidth,h=box.clientHeight,D=Math.ceil(Math.hypot(w,h)*1.08);
     m.style.setProperty('width',D+'px','important');m.style.setProperty('height',D+'px','important');
@@ -511,20 +519,36 @@ function setRot(on){const m=$('lmap');if(!m||!LM)return;const box=m.parentElemen
     document.documentElement.classList.add('navrot')}
   else{for(const k of ['width','height','position','left','top','transform'])m.style.removeProperty(k);document.documentElement.classList.remove('navrot')}
   rotOn=on;LM.invalidateSize(false)}
+/* smooth motion: each GPS fix sets a target; every animation frame moves car, map and rotation a little */
+let anim=null,disp=null,animRun=false;
 function moveCar(car){
-  if(!origin)return;const ll=toLL(car);
+  if(!origin||!LM)return;
   if(!LM.hasLayer(carMk))carMk.addTo(LM);
-  carMk.setLatLng(ll);const el=carMk.getElement();
-  const hdg=90-car.h*180/Math.PI;
-  if(el)el.firstChild.style.transform='rotate('+hdg+'deg)';
-  const mp=$('lmap'),nav=follow&&NAV.started&&mp&&mp.offsetParent!==null&&mp.clientWidth>0;
-  if(nav){if(!rotOn)setRot(true);
-    if((st.lastKmh||0)>4){let d=((hdg-rotDeg)%360+540)%360-180;rotDeg+=d}
-    $('lmap').style.transform='rotate('+(-rotDeg)+'deg)';
-    const k=st.lastKmh||0,z=k<35?17:k<70?16:15;
-    if(LM.getZoom()!==z)LM.setView(ll,z,{animate:true});else LM.panTo(ll,{animate:true,duration:.9,easeLinearity:1});return}
-  if(rotOn)setRot(false);
-  if(follow){if(NAV.started&&LM.getZoom()<16)LM.setView(ll,17);else LM.panTo(ll,{animate:true,duration:.6})}
+  const now=performance.now(),hdg=90-car.h*180/Math.PI;
+  if(!disp)disp={x:car.x,y:car.y,h:hdg};
+  const dur=anim?Math.min(1500,Math.max(300,now-anim.tFix)):500;
+  const slow=(st.lastKmh||0)<=4,useC=slow&&st.compass!=null&&Date.now()-(st.compassT||0)<3000;
+  let dh=(((useC?st.compass:hdg)-disp.h)%360+540)%360-180;if(slow&&!useC&&anim)dh=0;
+  anim={fx:disp.x,fy:disp.y,tx:car.x,ty:car.y,h0:disp.h,h1:disp.h+dh,t0:now,dur,tFix:now};
+  if(Math.hypot(car.x-disp.x,car.y-disp.y)>250){anim.fx=car.x;anim.fy=car.y}
+  const mp=$('lmap'),nav=trk==='heading'&&mp&&mp.offsetParent!==null&&mp.clientWidth>0;
+  if(nav&&!rotOn)setRot(true);if(!nav&&rotOn)setRot(false);
+  if(nav&&NAV.started){const k=st.lastKmh||0,z=k<35?17:k<70?16:15;if(LM.getZoom()!==z)LM.setZoom(z,{animate:true})}
+  else if(follow&&NAV.started&&LM.getZoom()<16)LM.setZoom(17);
+  if(!animRun){animRun=true;requestAnimationFrame(animStep)}
+}
+function steerTo(h){if(!disp||!LM||!origin)return;const now=performance.now();let dh=((h-disp.h)%360+540)%360-180;if(Math.abs(dh)<1.5)return;
+  anim={fx:disp.x,fy:disp.y,tx:anim?anim.tx:disp.x,ty:anim?anim.ty:disp.y,h0:disp.h,h1:disp.h+dh,t0:now,dur:300,tFix:anim?anim.tFix:now};
+  if(!animRun){animRun=true;requestAnimationFrame(animStep)}}
+function animStep(){
+  if(!anim||!LM||!origin){animRun=false;return}
+  const now=performance.now();const k=Math.min(1,(now-anim.t0)/anim.dur);
+  disp={x:anim.fx+(anim.tx-anim.fx)*k,y:anim.fy+(anim.ty-anim.fy)*k,h:anim.h0+(anim.h1-anim.h0)*k};
+  const ll=toLL(disp);carMk.setLatLng(ll);const el=carMk.getElement();
+  if(el)el.firstChild.style.transform='rotate('+disp.h+'deg)';
+  if(rotOn)$('lmap').style.transform='rotate('+(-disp.h)+'deg)';
+  if(follow&&!LM._animatingZoom)LM.setView(ll,LM.getZoom(),{animate:false});
+  if(k<1)requestAnimationFrame(animStep);else animRun=false;
 }
 function drawHazards(){
   if(!LM||!origin)return;hzLayer.clearLayers();
@@ -764,7 +788,7 @@ function navGo(){
   NAV.started=true;$('navStart').hidden=true;document.body.classList.remove('navpre');
   unlockAudio();if(!st.run)$('go').click();
   setView('map');$('navBar').hidden=false;document.body.classList.add('navon');measureNav();drawRoute(false);
-  follow=true;$('recenter').style.display='none';if(LM&&st.ll)LM.setView([st.ll.lat,st.ll.lon],17,{animate:true});
+  setTrk('heading');if(LM&&st.ll)LM.setView([st.ll.lat,st.ll.lon],17,{animate:true});
   NAV.said={};navTick(st.car);
   const n=NAV.steps[1];if(n&&n.m){const k=navKeys(n.m);if(k.length&&!NAV.said[n.i])navSay(k)}
 }
@@ -786,9 +810,11 @@ function measureNav(){document.documentElement.style.setProperty('--navh',($('na
 function drawRoute(fit){
   if(!LM||!NAV.route)return;if(NAV.layer)NAV.layer.remove();
   const greys=[];if(!NAV.started&&NAV.alts)NAV.alts.forEach((R,k)=>{if(k===NAV.sel)return;const g=L.polyline(R.geometry.coordinates.map(([x,y])=>[y,x]),{color:'#7d8a96',weight:6,opacity:.7});g.on('click',()=>{useRoute(k);drawRoute(false);showAlts()});greys.push(g)});
-  NAV.layer=L.layerGroup([...greys,L.polyline(NAV.route.map(p=>[p.lat,p.lon]),{color:'#2AABEE',weight:7,opacity:.85,interactive:false}),
+  const RL=NAV.route.map(p=>[p.lat,p.lon]);NAV.case=L.polyline(RL,{color:'#0b4f8a',weight:13,opacity:.95,interactive:false,lineCap:'round',lineJoin:'round'});
+  NAV.line=L.polyline(RL,{color:'#3fb3ff',weight:8,opacity:1,interactive:false,lineCap:'round',lineJoin:'round'});
+  NAV.layer=L.layerGroup([...greys,NAV.case,NAV.line,
     L.circleMarker([NAV.dest.lat,NAV.dest.lon],{radius:9,color:'#fff',weight:3,fillColor:'#2AABEE',fillOpacity:1,interactive:false})]).addTo(LM);
-  if(fit){follow=false;$('recenter').style.display='block';LM.fitBounds(L.featureGroup(NAV.layer.getLayers().filter(l=>l.getBounds)).getBounds(),{padding:[40,40],paddingBottomRight:[20,260]})}
+  if(fit){setTrk('free');LM.fitBounds(L.featureGroup(NAV.layer.getLayers().filter(l=>l.getBounds)).getBounds(),{padding:[40,40],paddingBottomRight:[20,260]})}
 }
 
 const TURN_P={straight:'M24 43V7M11 20L24 7l13 13',right:'M15 43V25q0-9 9-9h15M31 8l8 8-8 8',slight:'M17 43V28L35 10M23 10h12v12',uturn:'M32 43V19a8 8 0 0 0-16 0v13M8 25l8 8 8-8',round:'M24 43V30M24 30a9 9 0 1 1 9-9M33 13v8h-8',arrive:'M14 43V7M14 9h22l-5 7 5 7H14'};
@@ -806,6 +832,8 @@ function navTick(car){
   const P=NAV.P;let bi=0,bd=1e9;
   const scan=(a,b)=>{for(let i=Math.max(1,a);i<Math.min(P.length,b);i++){const d=segDist(car.x,car.y,P[i-1],P[i]);if(d<bd){bd=d;bi=i}}};
   scan((NAV.bi||1)-30,(NAV.bi||1)+300);if(bd>60)scan(1,P.length);NAV.bi=bi;
+  if(NAV.line&&LM&&bd<60){const a=P[bi-1],b=P[bi],dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((car.x-a.x)*dx+(car.y-a.y)*dy)/L2));
+    const q=toLL({x:a.x+dx*t,y:a.y+dy*t}),R2=[q,...NAV.route.slice(bi).map(p=>[p.lat,p.lon])];NAV.line.setLatLngs(R2);if(NAV.case)NAV.case.setLatLngs(R2)}
   let rem=Math.hypot(P[bi].x-car.x,P[bi].y-car.y)+NAV.cum[P.length-1]-NAV.cum[bi];
   // next manoeuvre ahead of the car
   let next=null,nd=1e9;
@@ -816,7 +844,8 @@ function navTick(car){
     if(stg&&!sd[stg]&&!sd.now){sd[stg]=1;navSay([stg].concat(k))}}}
   $('navIns').textContent=next?(next.ins+' · '+fmtD(nd)):'បន្តតាមផ្លូវពណ៌ខៀវ';
   if(next)showTurn(next.m,fmtD(nd),next.ins);else showTurn({type:'continue',modifier:'straight'},fmtD(rem),'បន្តត្រង់');
-  $('navSum').textContent='នៅសល់ '+fmtD(rem)+' · ប្រហែល '+fmtT(NAV.dist>0&&NAV.dur>0?rem*NAV.dur/NAV.dist:rem/16.7)+' · '+NAV.dest.label;
+  {const sec=NAV.dist>0&&NAV.dur>0?rem*NAV.dur/NAV.dist:rem/16.7,at=new Date(Date.now()+sec*1000),hm=String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0');
+  $('navSum').textContent='មកដល់ '+hm+' · '+fmtT(sec)+' · '+fmtD(rem)+' · '+NAV.dest.label}
   measureNav();
   // off-route: far from the line, or clearly driving away from its direction
   const sa=P[bi-1],sb=P[bi],segH=Math.atan2(sb.y-sa.y,sb.x-sa.x);let dh=Math.abs(((car.h-segH)+3*Math.PI)%(2*Math.PI)-Math.PI);
@@ -853,7 +882,7 @@ new ResizeObserver(measure).observe($('repBar'));
 const TEST=location.hash==='#test';
 if(!TEST)$('modes').style.display='none';
 fit();setMode(TEST?'sim':'gps');
-try{const v=localStorage.getItem('view');if(v==='speed'||v==='map')setView(v);else measure()}catch(e){measure()}
+setView('speed');
 // auto-start GPS on open; sound + screen-lock need a first tap
 
 try{const g=localStorage.getItem('lim');if(g&&[...$('gl').options].some(o=>o.value===g))$('gl').value=g}catch(e){}
@@ -991,10 +1020,30 @@ body.navpre #navBar,body.navpre #alert{display:none}
 #nsSave{margin-top:10px;width:100%;min-height:42px;border:0;border-radius:12px;background:#2b2410;color:#ffd48a;font-size:15px;font-family:inherit}
 details.adv{display:none!important}
 .credit{margin:14px 0 0;font-size:13px;line-height:1.6;color:#7d8a96;text-align:center}.credit a{color:#9fb3c2}
-.navrot #lmap{transition:transform .9s linear;will-change:transform;transform-origin:50% 50%}
+.navrot #lmap{will-change:transform;transform-origin:50% 50%}
 .navrot #lmap .leaflet-control-attribution{display:none}
 .navattr{display:none;position:absolute;right:6px;bottom:4px;z-index:450;font-size:10px;color:#aab4bd;background:rgba(0,0,0,.45);padding:1px 6px;border-radius:4px;pointer-events:none}
 .navrot .navattr{display:block}
+.car-ic{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.car-ic svg{width:40px;height:40px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.car-ic{width:48px!important;height:64px!important}
+.car-ic svg{width:34px!important;height:54px!important;filter:drop-shadow(0 3px 5px rgba(0,0,0,.7))}
+.car-ic svg .b{fill:#2f9cf0;stroke:#fff;stroke-width:2.5}
+.car-ic svg .w{fill:#0b2740}
+.car-ic svg .r{fill:#5bbcff}
+.car-ic svg .l{fill:#fff4b0}
+.car-ic svg .t{fill:#ff4d4d}
+#recenter{display:flex!important;align-items:center;justify-content:center;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;border:0;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.v-speed #recenter,.v-set #recenter{display:none!important}
+#recenter svg{width:26px;height:26px}
+#recenter .ar{fill:none;stroke:#9fb3c2;stroke-width:2;stroke-linejoin:round}
+#recenter .bm{fill:none}
+#recenter[data-m=follow] .ar,#recenter[data-m=heading] .ar{fill:#3fb3ff;stroke:#3fb3ff}
+#recenter[data-m=heading] .bm{fill:#3fb3ff;opacity:.55}
+.car-ic{position:relative}
+.car-ic .beam{position:absolute;left:50%;top:-34px;width:70px;height:56px;margin-left:-35px;background:radial-gradient(ellipse at 50% 100%,rgba(63,179,255,.55),rgba(63,179,255,0) 70%);clip-path:polygon(50% 100%,8% 0,92% 0);pointer-events:none}
+#recenter{top:auto!important;bottom:calc(250px + env(safe-area-inset-bottom))!important;right:14px!important;position:fixed!important;z-index:640!important}
+@media (orientation:landscape){#recenter{bottom:calc(130px + env(safe-area-inset-bottom))!important}}
 </style>
 </body>
 </html>
