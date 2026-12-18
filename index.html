@@ -226,7 +226,7 @@ select{min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);
   </div>
   <p class="note">ល្បឿនណែនាំនៅផ្លូវកោង = √(2.8 m/s² × កាំ)។ ទំព័រនេះជាជំនួយប៉ុណ្ណោះ សូមមើលផ្លាកសញ្ញាផ្លូវជានិច្ច។</p>
   </details>
-  <p class="credit">សំឡេង AI ខ្មែរ៖ <a href="https://speechgen.io" target="_blank" rel="noopener">SpeechGen.io</a> · ផែនទី និងទិន្នន័យផ្លូវ៖ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ប្រាប់ផ្លូវ៖ OSRM<br>កំណែ 2026.12.18-d</p>
+  <p class="credit">សំឡេង AI ខ្មែរ៖ <a href="https://speechgen.io" target="_blank" rel="noopener">SpeechGen.io</a> · ផែនទី និងទិន្នន័យផ្លូវ៖ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ប្រាប់ផ្លូវ៖ OSRM<br>កំណែ 2026.12.18-e</p>
 </div>
 
 </div>
@@ -816,6 +816,9 @@ async function startRoute(lat,lon,label,keepVia){
     let j=null;for(let tr=0;tr<3&&!j;tr++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);const r=await fetch(tr===2?u.replace(brg,''):u,{signal:ac.signal});clearTimeout(tm);
       if(r.status===429||r.status>=500){await new Promise(z=>setTimeout(z,1200*(tr+1)));continue}const t=await r.json();if(t.routes&&t.routes.length)j=t;else if(tr<2)continue}catch(e){if(tr<2)await new Promise(z=>setTimeout(z,800))}}
     if(!j)throw 0;
+    // car is on a road OSRM doesn't know (snap point far away): don't drag the driver back; wait and retry later
+    const snap=j.waypoints&&j.waypoints[0]&&j.waypoints[0].distance;
+    if(NAV.started&&NAV.route&&snap>60){NAV.rrT=Date.now()+12000;NAV.off=0;NAV.busy=false;alertNote('ផ្លូវដែលអ្នកកំពុងបើក មិនទាន់មានក្នុងផែនទីទេ។ បន្តបើកទៅមុខ… app នឹងរកផ្លូវថ្មីពេលចូលផ្លូវធំ។');{const t=$('provToast');t.textContent='⚠️ ផ្លូវនេះមិនទាន់មានក្នុងផែនទី';t.hidden=false;clearTimeout(t._tm);t._tm=setTimeout(()=>t.hidden=true,6000)}return}
     NAV.alts=j.routes;NAV.userPick=false;useRoute(NAV.started?0:recIdx());const myReq=NAV.req=(NAV.req||0)+1;
     
     if(NAV.started){$('navBar').hidden=false;document.body.classList.add('navon');measureNav();drawRoute(false);navTick(st.car)}else{setView('map');drawRoute(true);showAlts();if(!NAV.via.length&&NAV.alts.length<3)suggestAlts(lat,lon,myReq);$('nsSave').textContent=getPl().some(p=>Math.abs(p.lat-NAV.dest.lat)<1e-4&&Math.abs(p.lon-NAV.dest.lon)<1e-4)?'★':'☆';$('nsD').textContent='ទៅ '+NAV.dest.label;$('navStart').hidden=false;document.body.classList.add('navpre');setTimeout(fitRoute,30)}
